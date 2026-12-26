@@ -1,0 +1,471 @@
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    font-family: 'Poppins', sans-serif;
+}
+
+body {
+    height: 100vh;
+    width: 100%;
+    overflow: hidden;
+}
+
+
+.main-container {
+    display: flex;
+    height: 100vh;
+    width: 100%;
+    animation: slideDown 1s ease-out forwards;
+}
+
+@keyframes slideDown {
+    from {
+        opacity: 0;
+        transform: translateY(-80px) scale(1.06);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+/* ===================================================================== 
+   LOGIN PAGE STYLING 
+   ===================================================================== */
+
+/* Wrapper handles background and perfectly centers the card */
+.app-wrapper {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    width: 100%;
+    padding: 20px;
+    font-family: 'Inter', sans-serif;
+    background: linear-gradient(0deg, #1e1b4b, #4338ca, #818cf8, #e0e7ff);
+    background-size: 100% 400%;
+    animation: moveUpAndDown 12s ease-in-out infinite alternate;
+}
+
+@keyframes moveUpAndDown {
+    0% { background-position: 0% 0%; }
+    100% { background-position: 0% 100%; }
+}
+
+/* Main Form Card - Removed fixed height to eliminate extra white space */
+.main-container {
+    background-color: #ffffff;
+    border-radius: 24px;
+    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+    width: 100%;
+    max-width: 450px;
+    height: auto; /* This prevents the box from stretching */
+    padding: 40px;
+}
+
+.form-section {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+}
+
+h1 {
+    color: #1a1a1a;
+    font-size: 28px;
+    font-weight: 700;
+    margin-bottom: 8px;
+    text-align: center;
+}
+
+.subtitle {
+    color: #6b7280;
+    font-size: 14px;
+    margin-bottom: 30px;
+    text-align: center;
+}
+
+/* Form Inputs */
+.input-grp {
+    margin-bottom: 18px;
+}
+
+.input-grp label {
+    color: #4b5563;
+    font-weight: 600;
+    font-size: 13px;
+    margin-bottom: 6px;
+    display: block;
+}
+
+.input-grp input[type="email"],
+.input-grp input[type="password"] {
+    width: 100%;
+    padding: 14px 16px;
+    border: 1px solid #e5e7eb;
+    background-color: #f9fafb;
+    border-radius: 10px;
+    font-size: 14px;
+    transition: all 0.3s ease;
+    box-sizing: border-box;
+}
+
+.input-grp input::placeholder {
+    color: #9ca3af;
+}
+
+.input-grp input:focus {
+    border-color: #4f46e5;
+    background-color: #ffffff;
+    outline: none;
+    box-shadow: 0 0 0 4px rgba(79, 70, 229, 0.1);
+}
+
+.password-input {
+    position: relative;
+}
+
+.toggle-password {
+    color: #9ca3af;
+    position: absolute;
+    right: 16px;
+    top: 50%;
+    transform: translateY(-50%);
+    cursor: pointer;
+    transition: color 0.3s;
+}
+
+.toggle-password:hover {
+    color: #4b5563;
+}
+
+/* Forgot Password */
+.check-remember {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: 25px;
+}
+
+#forgot-pass {
+    color: #4f46e5;
+    text-decoration: none;
+    font-weight: 600;
+    font-size: 13px;
+    transition: color 0.3s ease;
+}
+
+#forgot-pass:hover {
+    color: #4338ca;
+}
+
+/* Buttons */
+.btn-primary {
+    background-color: #4f46e5;
+    color: white;
+    width: 100%;
+    padding: 14px;
+    border: none;
+    border-radius: 10px;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s ease;
+}
+
+.btn-primary:hover {
+    background-color: #4338ca;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(79, 70, 229, 0.2);
+}
+
+/* Divider */
+.divider {
+    text-align: center;
+    margin: 25px 0;
+    position: relative;
+}
+
+.divider::before,
+.divider::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    width: 42%;
+    height: 1px;
+    background-color: #e5e7eb;
+}
+
+.divider::before {
+    left: 0;
+}
+
+.divider::after {
+    right: 0;
+}
+
+.divider span {
+    background-color: #ffffff;
+    padding: 0 10px;
+    color: #9ca3af;
+    font-size: 13px;
+    font-weight: 500;
+    position: relative;
+    z-index: 1;
+}
+
+/* Social Buttons */
+.social-buttons {
+    display: flex;
+    gap: 15px;
+    margin-bottom: 25px;
+    width: 100%;
+}
+
+.btn-social {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 12px;
+    border: 1px solid #e5e7eb;
+    background-color: #ffffff;
+    border-radius: 10px;
+    font-size: 15px;
+    font-weight: 600;
+    color: #374151;
+    cursor: pointer;
+    transition: all 0.3s ease;
+}
+
+.btn-social:hover {
+    background-color: #f8f9fa;
+    border-color: #d1d5db;
+    transform: translateY(-2px);
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.05);
+}
+
+/* Links */
+.signup-link {
+    text-align: center;
+    font-size: 14px;
+    color: #6b7280;
+    margin-top: 10px;
+}
+
+.signup-link a {
+    color: #4f46e5;
+    text-decoration: none;
+    font-weight: 600;
+    transition: color 0.3s;
+}
+
+.signup-link a:hover {
+    color: #4338ca;
+}
+
+/* Responsive Adjustments */
+@media (max-width: 576px) {
+    .main-container {
+        padding: 30px 20px;
+    }
+    
+    h1 {
+        font-size: 24px;
+    }
+}
+/* Swal Customization */
+
+.glass-alert {
+    backdrop-filter: blur(12px);
+    border-radius: 20px;
+}
+
+
+
+/* ================== FORGET PASSWORD ==================== */
+
+.forgot-container {
+    height: 100vh;
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background: #f5f6f7;
+}
+
+.forgot-box {
+    width: 100%;
+    max-width: 380px;
+    background: white;
+    padding: 35px 40px;
+    border-radius: 12px;
+    box-shadow: 0 4px 25px rgba(0, 0, 0, 0.08);
+    text-align: center;
+    animation: slideDown 1s ease-out forwards;
+}
+
+@keyframes slideDown {
+    from {
+        opacity: 0;
+        transform: translateY(-80px) scale(1.06);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+.forgot-box h2 {
+    font-size: 24px;
+    font-weight: 600;
+    color: #1a1a1a;
+    margin-bottom: 5px;
+}
+
+.forgot-box .sub {
+    font-size: 13px;
+    color: #555;
+    margin-bottom: 25px;
+}
+
+.back-login {
+    display: block;
+    margin-top: 18px;
+    font-size: 14px;
+    color: #4f46e5;
+    text-decoration: none;
+}
+
+
+/* ------- SAME FAMILY STYLING LIKE FORGET PAGE -------- */
+
+.update-container {
+    height: 100vh;
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background: linear-gradient(to bottom right, #f4f7f8, #eef2f3);
+}
+
+.update-box {
+    width: 100%;
+    max-width: 380px;
+    background: #ffffff;
+    padding: 40px 42px;
+    border-radius: 14px;
+    box-shadow: 0 10px 35px rgba(0, 0, 0, 0.08);
+    text-align: center;
+    animation: slideDown 0.9s ease-out forwards;
+}
+
+@keyframes slideDown {
+    from {
+        opacity: 0;
+        transform: translateX(-80px) scale(1.06);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateX(0) scale(1);
+    }
+}
+
+.update-box h2 {
+    font-size: 25px;
+    font-weight: 700;
+    color: #1a1a1a;
+    margin-bottom: 4px;
+    letter-spacing: 0.3px;
+}
+
+.update-box p {
+    font-size: 14px;
+    color: #666;
+    margin-bottom: 28px;
+}
+
+.input-grp {
+    margin-bottom: 22px;
+    text-align: left;
+}
+
+.input-grp label {
+    font-weight: 600;
+    color: #333;
+    margin-bottom: 7px;
+    display: block;
+}
+
+.password-input {
+    position: relative;
+}
+
+.password-input input {
+    width: 100%;
+    padding: 15px 18px;
+    background: #f7f9fa;
+    border: 1px solid #e2e5e7;
+    border-radius: 10px;
+    font-size: 15px;
+    transition: all .3s ease;
+}
+
+.password-input input:focus {
+    border-color: #4f46e5;
+    background: #ffffff;
+    box-shadow: 0 0 0 4px rgba(0, 59, 70, 0.10);
+}
+
+.toggle-password {
+    position: absolute;
+    right: 16px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #999;
+    font-size: 17px;
+    cursor: pointer;
+}
+
+/* BUTTON */
+.btn-primary {
+    width: 100%;
+    padding: 13px;
+    background: #4f46e5 !important;
+    border: none;
+    border-radius: 10px;
+    font-size: 15px;
+    color: white;
+    font-weight: 500;
+    letter-spacing: 0.3px;
+    transition: 0.3s ease;
+}
+
+.btn-primary:hover {
+    background-color: #4e46e5d3;
+    transform: translateY(-2px);
+    box-shadow: 0 7px 18px rgba(0, 59, 70, 0.30);
+}
+
+/* LINK */
+.back-login {
+    margin-top: 18px;
+    font-size: 14px;
+    color: #4f46e5;
+    text-decoration: none;
+    transition: 0.2s;
+}
+
+.back-login:hover {
+    color: #022e36;
+    text-decoration: underline;
+}
+
+/* Swal Customization */
+
+.glass-alert {
+    backdrop-filter: blur(12px);
+    border-radius: 20px;
+}

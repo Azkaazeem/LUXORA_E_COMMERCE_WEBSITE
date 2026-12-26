@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Contact Us | Luxora</title>
+    <link rel="shortcut icon" href="../Images/logo.png" type="image/x-icon">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="user.css">
+    <link rel="shortcut icon" href="../Images/logo.png" type="image/x-icon">
+</head>
+
+<body>
+    <nav class="nav luxora-nav">
+    </nav>
+
+    <label for="menu-toggle" class="nav-overlay"></label>
+
+    <div class="container">
+        <section class="fade-in contact-header">
+            <h2>Get In Touch</h2>
+            <p>Have a question or just want to say hi? We'd love to hear from you. Send us a message and we'll respond
+                as soon as possible.</p>
+        </section>
+
+        <section class="fade-in">
+            <div class="contact-grid">
+                <a href="https://wa.me/1234567890" target="_blank" class="contact-card">
+                    <i class="fa-brands fa-whatsapp"></i>
+                    <h3>WhatsApp</h3>
+                    <p>Chat with us instantly</p>
+                    <span>+92 316 1132 149</span>
+                </a>
+
+                <a href="mailto:support@luxora.com" class="contact-card">
+                    <i class="fa-solid fa-envelope"></i>
+                    <h3>Email Us</h3>
+                    <p>We'll reply within 24 hours</p>
+                    <span>azkaazeem804@gmail.com</span>
+                </a>
+
+                <a href="https://www.google.com/maps/place/Manzoor+Colony+Awami+Chowk/@24.8521489,67.0777699,17z/data=!3m1!4b1!4m6!3m5!1s0x3eb33d9fcc9256fb:0x800089b038b2a566!8m2!3d24.8521441!4d67.0803448!16s%2Fg%2F11l229sxds?entry=ttu&g_ep=EgoyMDI1MTIwOS4wIKXMDSoASAFQAw%3D%3D"
+                    target="_blank">
+                    <div class="contact-card">
+                        <i class="fa-solid fa-location-dot"></i>
+                        <h3>Our Office</h3>
+                        <p>Karachi, Pakistan</p>
+                        <span>Luxora HQ, Suite 104</span>
+                    </div>
+                </a>
+            </div>
+        </section>
+
+        <section class="fade-in" id="contForm">
+            <div class="contact-wrapper">
+                <div class="form-container">
+                    <h3>Send us a Message</h3>
+                    <form id="contactForm">
+                        <div class="input-group">
+                            <input type="text" placeholder="Your Name" required>
+                            <input type="email" placeholder="Your Email" required>
+                        </div>
+                        <input type="text" placeholder="Subject" required>
+                        <textarea rows="5" placeholder="How can we help you?" required></textarea>
+                        <button type="submit" class="btn">Send Message</button>
+                    </form>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script type="module" src="../JavaScriptFiles/config.js"></script>
+    <script type="module" src="./user.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+</body>
+
+</html>

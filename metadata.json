@@ -1,0 +1,6 @@
+{
+  "name": "Luxora",
+  "description": "Luxora is a full-stack MERN e-commerce marketplace featuring buyer, seller, and admin dashboards, role-based authentication, email verification, seller approval workflows, and double-confirmation admin safeguards.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

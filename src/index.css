@@ -1,0 +1,91 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Outfit", system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  --color-luxora-50: #eef2ff;
+  --color-luxora-100: #e0e7ff;
+  --color-luxora-200: #c7d2fe;
+  --color-luxora-500: #6366f1;
+  --color-luxora-600: #4f46e5;
+  --color-luxora-700: #4338ca;
+  --color-luxora-900: #1e1b4b;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: var(--font-sans);
+    background-color: #f6f7fb;
+    color: #0f172a;
+  }
+
+  body {
+    margin: 0;
+    background-color: #f6f7fb;
+    color: #0f172a;
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes luxoraFloat {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
+@keyframes luxoraAuthBg {
+  0% {
+    background-position: 0% 0%;
+  }
+  100% {
+    background-position: 0% 100%;
+  }
+}
+
+@keyframes luxoraSlideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-20px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-luxora-float {
+  animation: luxoraFloat 4.2s ease-in-out infinite;
+}
+
+.luxora-auth-bg {
+  background: linear-gradient(0deg, #1e1b4b, #4338ca, #818cf8, #e0e7ff);
+  background-size: 100% 320%;
+  animation: luxoraAuthBg 14s ease-in-out infinite alternate;
+}
+
+.animate-luxora-enter {
+  animation: luxoraSlideDown 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-luxora-float,
+  .luxora-auth-bg,
+  .animate-luxora-enter {
+    animation: none !important;
+  }
+}
