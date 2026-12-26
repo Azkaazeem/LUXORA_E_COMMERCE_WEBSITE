@@ -32,12 +32,18 @@ export function ProductCard({
       </button>
 
       <div className="flex flex-col flex-1 p-5">
-        <div className="flex items-center gap-2 text-xs text-slate-500 font-medium mb-1.5">
-          <span>{product.category}</span>
+        <div className="flex items-center gap-1.5 text-xs text-slate-500 font-medium mb-1.5 min-w-0">
+          <span className="shrink-0">{product.category}</span>
+          {product.sellerName && (
+            <>
+              <span aria-hidden="true" className="shrink-0">·</span>
+              <span className="truncate text-slate-400">{product.sellerName}</span>
+            </>
+          )}
           {product.isNewArrival && (
             <>
-              <span aria-hidden="true">·</span>
-              <span className="text-indigo-600 font-semibold">New Arrival</span>
+              <span aria-hidden="true" className="shrink-0">·</span>
+              <span className="text-indigo-600 font-semibold shrink-0">New</span>
             </>
           )}
         </div>

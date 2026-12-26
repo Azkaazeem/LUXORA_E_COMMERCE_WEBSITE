@@ -2,7 +2,7 @@ import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import type { Request, Response } from 'express';
-import { DOUBLE_CONFIRM_PHRASE, type SafeUser, type UserRole } from './types';
+import { DEFAULT_PRODUCT_IMAGE, DOUBLE_CONFIRM_PHRASE, type SafeUser, type UserRole } from './types';
 
 const EPHEMERAL_SECRET = crypto.randomBytes(32).toString('hex');
 
@@ -124,7 +124,7 @@ export function hasDoubleConfirmHeader(req: Request): boolean {
 
 export function sanitizeImageUrl(url: string): string {
   const trimmed = (url || '').trim();
-  if (!trimmed) return '/assets/products/minimal-backpack.svg';
+  if (!trimmed) return DEFAULT_PRODUCT_IMAGE;
   if (trimmed.startsWith('/')) return trimmed;
   try {
     const parsed = new URL(trimmed);
@@ -132,9 +132,9 @@ export function sanitizeImageUrl(url: string): string {
       return trimmed;
     }
   } catch {
-    return '/assets/products/minimal-backpack.svg';
+    return DEFAULT_PRODUCT_IMAGE;
   }
-  return '/assets/products/minimal-backpack.svg';
+  return DEFAULT_PRODUCT_IMAGE;
 }
 
 export interface AuthedRequest extends Request {

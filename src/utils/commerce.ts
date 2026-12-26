@@ -59,6 +59,7 @@ export function filterAndSortProducts(
   options: {
     search?: string;
     category?: string;
+    seller?: string;
     arrivalOnly?: boolean;
     statusFilter?: 'All' | 'Active' | 'Inactive';
     maxPrice?: number;
@@ -80,6 +81,10 @@ export function filterAndSortProducts(
 
   if (options.category && options.category !== 'All') {
     result = result.filter((p) => p.category === options.category);
+  }
+
+  if (options.seller && options.seller !== 'All') {
+    result = result.filter((p) => p.sellerName === options.seller);
   }
 
   if (options.arrivalOnly) {

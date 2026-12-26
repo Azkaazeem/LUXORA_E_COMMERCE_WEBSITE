@@ -165,7 +165,7 @@ export function ProductFormCard({
           type="text"
           value={imageUrl}
           onChange={(e) => setImageUrl(e.target.value)}
-          placeholder="Or paste image URL (e.g. /assets/products/minimal-backpack.svg)"
+          placeholder="Or paste image URL (e.g. /src/assets/images/aesthetic_backpack_studio_1798303475488.jpg)"
           aria-label="Product image URL"
           className="mt-2 w-full px-3 py-2 text-xs border border-slate-200 rounded-lg bg-slate-50 focus:bg-white focus:border-indigo-600 outline-none"
         />

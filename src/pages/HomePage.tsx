@@ -94,8 +94,10 @@ export function HomePage({
             <h2 className="font-display font-bold text-3xl text-indigo-600 tracking-tight">
               Featured Products
             </h2>
-            <p className="text-slate-500 text-sm sm:text-base mt-1.5">
-              Hand-picked items from our latest collection
+            <p className="text-slate-500 text-sm sm:text-base mt-1.5 tabular-nums">
+              {products.length > 0
+                ? `${products.length} curated items from ${new Set(products.map((p) => p.sellerName)).size} verified stores`
+                : 'Hand-picked items from our latest collection'}
             </p>
           </div>
           <button

@@ -21,26 +21,34 @@ export function ProductsPage({
 }: ProductsPageProps) {
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState<string>('All');
+  const [seller, setSeller] = useState<string>('All');
   const [sort, setSort] = useState<'newest' | 'price_asc' | 'price_desc' | 'rating'>('newest');
   const [arrivalOnly, setArrivalOnly] = useState(initialArrivalOnly);
   const [maxPrice, setMaxPrice] = useState(25000);
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
+
+  const sellers = useMemo(
+    () => ['All', ...Array.from(new Set(products.map((p) => p.sellerName).filter(Boolean))).sort()],
+    [products]
+  );
 
   const filtered = useMemo(
     () =>
       filterAndSortProducts(products, {
         search,
         category,
+        seller,
         sort,
         arrivalOnly,
         maxPrice,
       }),
-    [products, search, category, sort, arrivalOnly, maxPrice]
+    [products, search, category, seller, sort, arrivalOnly, maxPrice]
   );
 
   function resetFilters() {
     setSearch('');
     setCategory('All');
+    setSeller('All');
     setSort('newest');
     setArrivalOnly(false);
     setMaxPrice(25000);
@@ -131,6 +139,24 @@ export function ProductsPage({
                 </button>
               ))}
             </div>
+          </div>
+
+          <div className="mb-6 pt-4 border-t border-slate-100">
+            <label htmlFor="seller-filter" className="block text-xs font-bold text-slate-700 mb-2">
+              Seller Store
+            </label>
+            <select
+              id="seller-filter"
+              value={seller}
+              onChange={(e) => setSeller(e.target.value)}
+              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:border-indigo-600 text-slate-700 outline-none cursor-pointer"
+            >
+              {sellers.map((s) => (
+                <option key={s} value={s}>
+                  {s === 'All' ? 'All Verified Stores' : s}
+                </option>
+              ))}
+            </select>
           </div>
 
           <div className="mb-6 pt-4 border-t border-slate-100">

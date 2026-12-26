@@ -8,8 +8,10 @@ import {
   ProductModel,
   UserModel,
 } from './models';
+import { hashPassword } from './auth';
 import {
   SEED_PRODUCTS,
+  SEED_SELLERS,
   type AuditLogDTO,
   type ContactMessageDTO,
   type NotificationDTO,
@@ -64,47 +66,61 @@ class LuxoraDatabase {
       console.log('Luxora DB: MONGODB_URI not set, running with local fallback store.');
     }
     this.mode = 'local-fallback';
-    this.ensureLocalSeeded();
+    await this.ensureLocalSeeded();
   }
 
-  private ensureLocalSeeded(): void {
+  private async ensureLocalSeeded(): Promise<void> {
     if (this.seededLocal) return;
     this.seededLocal = true;
     const now = new Date().toISOString();
-    this.products = SEED_PRODUCTS.map((p, index) => ({
-      id: `prod_${index + 1}`,
-      title: p.title,
-      description: p.description,
-      price: p.price,
-      category: p.category,
-      imageUrl: p.imageUrl,
-      imageName: p.imageName,
-      colors: p.colors,
-      stock: p.stock,
-      status: p.status,
-      isNewArrival: p.isNewArrival,
-      sellerId: 'luxora_official',
-      sellerName: p.sellerName,
-      reviews: p.reviews.map((r, rIdx) => ({
-        id: `rev_${index + 1}_${rIdx + 1}`,
-        userId: `seed_user_${rIdx + 1}`,
-        userName: r.userName,
-        rating: r.rating,
-        comment: r.comment,
-        createdAt: now,
-      })),
-      averageRating:
-        p.reviews.length > 0
-          ? Number((p.reviews.reduce((s, r) => s + r.rating, 0) / p.reviews.length).toFixed(1))
-          : 0,
-      createdAt: new Date(Date.now() - index * 3600_000).toISOString(),
-    }));
-  }
 
-  private async ensureMongoSeeded(): Promise<void> {
-    const count = await ProductModel.countDocuments();
-    if (count === 0) {
-      const docs = SEED_PRODUCTS.map((p) => ({
+    const sellerMap = new Map<string, { id: string; storeName: string }>();
+    for (let i = 0; i < SEED_SELLERS.length; i++) {
+      const s = SEED_SELLERS[i];
+      const existing = this.users.find((u) => u.email.toLowerCase() === s.email.toLowerCase());
+      if (existing) {
+        sellerMap.set(s.email.toLowerCase(), { id: existing.id, storeName: existing.storeName });
+        continue;
+      }
+      const id = `seller_seed_${i + 1}`;
+      const passwordHash = await hashPassword(crypto.randomBytes(24).toString('hex'));
+      const sellerUser: InternalUser = {
+        id,
+        name: s.name,
+        email: s.email.toLowerCase(),
+        passwordHash,
+        phone: s.phone,
+        role: 'seller',
+        avatarUrl: '',
+        emailVerified: true,
+        emailVerificationCode: null,
+        emailVerificationExpires: null,
+        resetPasswordCode: null,
+        resetPasswordExpires: null,
+        sellerStatus: 'approved',
+        storeName: s.storeName,
+        storeDescription: s.storeDescription,
+        address: s.address,
+        city: s.city,
+        province: s.province,
+        isSuspended: false,
+        wishlist: [],
+        cart: [],
+        createdAt: new Date(Date.now() - (SEED_SELLERS.length - i) * 86_400_000).toISOString(),
+      };
+      this.users.push(sellerUser);
+      sellerMap.set(s.email.toLowerCase(), { id, storeName: s.storeName });
+    }
+
+    const existingTitles = new Set(this.products.map((p) => p.title.toLowerCase()));
+    SEED_PRODUCTS.forEach((p, index) => {
+      if (existingTitles.has(p.title.toLowerCase())) return;
+      const sellerInfo = sellerMap.get(p.sellerEmail.toLowerCase()) || {
+        id: 'seller_seed_1',
+        storeName: p.sellerName,
+      };
+      this.products.push({
+        id: `prod_${index + 1}`,
         title: p.title,
         description: p.description,
         price: p.price,
@@ -115,16 +131,117 @@ class LuxoraDatabase {
         stock: p.stock,
         status: p.status,
         isNewArrival: p.isNewArrival,
-        sellerId: 'luxora_official',
-        sellerName: p.sellerName,
+        sellerId: sellerInfo.id,
+        sellerName: sellerInfo.storeName,
+        reviews: p.reviews.map((r, rIdx) => ({
+          id: `rev_${index + 1}_${rIdx + 1}`,
+          userId: `seed_user_${rIdx + 1}`,
+          userName: r.userName,
+          rating: r.rating,
+          comment: r.comment,
+          createdAt: now,
+        })),
+        averageRating:
+          p.reviews.length > 0
+            ? Number((p.reviews.reduce((s, r) => s + r.rating, 0) / p.reviews.length).toFixed(1))
+            : 0,
+        createdAt: new Date(Date.now() - index * 1_800_000).toISOString(),
+      });
+    });
+  }
+
+  private async ensureMongoSeeded(): Promise<void> {
+    const sellerMap = new Map<string, { id: string; storeName: string }>();
+
+    for (const s of SEED_SELLERS) {
+      const normalizedEmail = s.email.toLowerCase();
+      let doc = (await UserModel.findOne({ email: normalizedEmail }).lean()) as Record<string, unknown> | null;
+      if (!doc) {
+        const passwordHash = await hashPassword(crypto.randomBytes(24).toString('hex'));
+        const created = await UserModel.create({
+          name: s.name,
+          email: normalizedEmail,
+          passwordHash,
+          phone: s.phone,
+          role: 'seller',
+          avatarUrl: '',
+          emailVerified: true,
+          emailVerificationCode: null,
+          emailVerificationExpires: null,
+          sellerStatus: 'approved',
+          storeName: s.storeName,
+          storeDescription: s.storeDescription,
+          address: s.address,
+          city: s.city,
+          province: s.province,
+          isSuspended: false,
+          wishlist: [],
+          cart: [],
+        });
+        doc = created.toObject() as Record<string, unknown>;
+      }
+      sellerMap.set(normalizedEmail, {
+        id: String(doc._id),
+        storeName: String(doc.storeName || s.storeName),
+      });
+    }
+
+    const existingDocs = (await ProductModel.find({}, { _id: 1, title: 1, imageUrl: 1, sellerId: 1 }).lean()) as Record<
+      string,
+      unknown
+    >[];
+    const existingByTitle = new Map<string, Record<string, unknown>>();
+    for (const d of existingDocs) {
+      existingByTitle.set(String(d.title || '').toLowerCase(), d);
+    }
+
+    const toInsert = [];
+    for (const p of SEED_PRODUCTS) {
+      const sellerInfo = sellerMap.get(p.sellerEmail.toLowerCase());
+      const sellerId = sellerInfo?.id || 'luxora_official';
+      const sellerName = sellerInfo?.storeName || p.sellerName;
+      const existing = existingByTitle.get(p.title.toLowerCase());
+
+      if (existing) {
+        const currentImg = String(existing.imageUrl || '');
+        const currentSellerId = String(existing.sellerId || '');
+        if (currentImg.startsWith('/assets/products/') || currentSellerId === 'luxora_official') {
+          await ProductModel.findByIdAndUpdate(existing._id, {
+            $set: {
+              imageUrl: p.imageUrl,
+              imageName: p.imageName,
+              sellerId,
+              sellerName,
+            },
+          });
+        }
+        continue;
+      }
+
+      toInsert.push({
+        title: p.title,
+        description: p.description,
+        price: p.price,
+        category: p.category,
+        imageUrl: p.imageUrl,
+        imageName: p.imageName,
+        colors: p.colors,
+        stock: p.stock,
+        status: p.status,
+        isNewArrival: p.isNewArrival,
+        sellerId,
+        sellerName,
         reviews: p.reviews.map((r) => ({
           userId: 'seed_customer',
           userName: r.userName,
           rating: r.rating,
           comment: r.comment,
         })),
-      }));
-      await ProductModel.insertMany(docs);
+      });
+    }
+
+    if (toInsert.length > 0) {
+      await ProductModel.insertMany(toInsert);
     }
   }
 

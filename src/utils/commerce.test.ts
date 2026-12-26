@@ -17,8 +17,8 @@ const sampleProducts: Product[] = [
     description: 'Clean everyday commuter backpack.',
     price: 4850,
     category: 'Bags',
-    imageUrl: '/assets/products/minimal-backpack.svg',
-    imageName: 'bag.svg',
+    imageUrl: '/src/assets/images/aesthetic_backpack_studio_1798303475488.jpg',
+    imageName: 'bag.jpg',
     colors: ['#1e293b'],
     stock: 10,
     status: 'Active',
@@ -53,8 +53,8 @@ const sampleProducts: Product[] = [
     description: 'UV400 matte sunglasses.',
     price: 3400,
     category: 'Accessories',
-    imageUrl: '/assets/products/sunglasses.svg',
-    imageName: 'sun.svg',
+    imageUrl: '/src/assets/images/aesthetic_sunglasses_apparel_1798303480398.jpg',
+    imageName: 'sun.jpg',
     colors: ['#0f172a'],
     stock: 0,
     status: 'Inactive',
@@ -147,4 +147,8 @@ test('filterAndSortProducts filters by category, search, new arrival, and sorts 
   const searched = filterAndSortProducts(sampleProducts, { search: 'polarized' });
   assert.equal(searched.length, 1);
   assert.equal(searched[0].id, '3');
+
+  const bySeller = filterAndSortProducts(sampleProducts, { seller: 'Style Hub' });
+  assert.equal(bySeller.length, 1);
+  assert.equal(bySeller[0].id, '3');
 });
