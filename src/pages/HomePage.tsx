@@ -1,6 +1,6 @@
 import { ArrowRight } from 'lucide-react';
 import type { AppPage, Product } from '../types';
-import { formatRs } from '../utils/commerce';
+import { dedupeProductsByImage, formatRs } from '../utils/commerce';
 import { ProductCard } from '../components/ProductCard';
 import { SafeImage } from '../components/SafeImage';
 
@@ -19,9 +19,11 @@ export function HomePage({
   onViewProduct,
   onAddToCart,
 }: HomePageProps) {
+  const uniqueProducts = dedupeProductsByImage(products);
+  const storeCount = new Set(products.map((p) => p.sellerName)).size;
   const heroProduct =
-    products.find((p) => p.isNewArrival && p.imageUrl.includes('4_7f51bebf')) ||
-    products.find((p) => p.isNewArrival) ||
+    products.find((p) => p.isNewArrival && p.imageUrl.includes('aesthetic_gift_box')) ||
+    uniqueProducts[0] ||
     products[0];
 
   return (
@@ -95,8 +97,8 @@ export function HomePage({
               Featured Products
             </h2>
             <p className="text-slate-500 text-sm sm:text-base mt-1.5 tabular-nums">
-              {products.length > 0
-                ? `${products.length} curated items from ${new Set(products.map((p) => p.sellerName)).size} verified stores`
+              {uniqueProducts.length > 0
+                ? `${uniqueProducts.length} unique featured items · ${products.length} total listings across ${storeCount} verified stores`
                 : 'Hand-picked items from our latest collection'}
             </p>
           </div>
@@ -105,7 +107,7 @@ export function HomePage({
             onClick={() => onNavigate('products')}
             className="text-sm font-semibold text-indigo-600 hover:text-indigo-700 inline-flex items-center gap-1.5 cursor-pointer self-start sm:self-auto whitespace-nowrap"
           >
-            <span>Filter & Sort All</span>
+            <span>View All {products.length} Listings</span>
             <ArrowRight className="w-4 h-4" />
           </button>
         </div>
@@ -135,7 +137,7 @@ export function HomePage({
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-7">
-            {products.map((product) => (
+            {uniqueProducts.map((product) => (
               <ProductCard
                 key={product.id}
                 product={product}

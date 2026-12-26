@@ -15,6 +15,7 @@ import {
   hashPassword,
   passesCsrfCheck,
   sanitizeImageUrl,
+  sanitizeVideoUrl,
   setSessionCookie,
   signToken,
   verifyToken,
@@ -25,6 +26,7 @@ import {
   isSmtpConfigured,
   sendMailIfConfigured,
   uploadImageAsset,
+  uploadVideoAsset,
 } from './server/storage';
 import {
   DELIVERY_FEE,
@@ -44,6 +46,11 @@ app.use(cookieParser());
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 5 * 1024 * 1024 },
+});
+
+const uploadVideo = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 15 * 1024 * 1024 },
 });
 
 // Serve uploaded local fallback images safely
@@ -130,8 +137,11 @@ const productSchema = z.object({
   description: z.string().trim().min(5).max(2000),
   price: z.coerce.number().min(1).max(10_000_000),
   category: z.string().trim().min(2).max(60),
-  imageUrl: z.string().trim().min(1).max(1000),
+  imageUrl: z.string().trim().max(1000).optional(),
   imageName: z.string().trim().max(160).optional(),
+  images: z.array(z.string().trim().min(1).max(1000)).max(4, 'Maximum 4 images allowed per product.').optional(),
+  videoUrl: z.string().trim().max(1000).optional().default(''),
+  videoName: z.string().trim().max(160).optional().default(''),
   colors: z.array(z.string().trim().max(30)).min(1).max(8),
   stock: z.coerce.number().int().min(0).max(100_000).default(10),
   status: z.enum(['Active', 'Inactive']).default('Active'),
@@ -568,6 +578,30 @@ app.post('/api/upload', requireAuth, upload.single('image'), async (req: AuthedR
   }
 });
 
+app.post('/api/upload-video', requireAuth, (req: AuthedRequest, res: Response) => {
+  uploadVideo.single('video')(req, res, async (multerErr) => {
+    if (multerErr) {
+      const msg =
+        multerErr.code === 'LIMIT_FILE_SIZE'
+          ? 'Video must be 15 MB or smaller. Please upload a shorter clip.'
+          : multerErr.message || 'Video upload failed.';
+      res.status(400).json({ error: msg });
+      return;
+    }
+    const file = req.file;
+    if (!file) {
+      res.status(400).json({ error: 'Please select a short video file.' });
+      return;
+    }
+    try {
+      const result = await uploadVideoAsset(file.buffer, file.mimetype, file.originalname);
+      res.json(result);
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : 'Video upload failed.' });
+    }
+  });
+});
+
 // ==================== PRODUCTS ====================
 
 app.get('/api/products', async (req: AuthedRequest, res) => {
@@ -633,10 +667,30 @@ app.post('/api/products', requireAuth, async (req: AuthedRequest, res) => {
     return;
   }
 
+  const rawImages =
+    parsed.data.images && parsed.data.images.length > 0
+      ? parsed.data.images
+      : parsed.data.imageUrl
+      ? [parsed.data.imageUrl]
+      : [];
+
+  if (rawImages.length === 0) {
+    res.status(400).json({ error: 'At least 1 product image is required.' });
+    return;
+  }
+  if (rawImages.length > 4) {
+    res.status(400).json({ error: 'Maximum 4 images allowed per product.' });
+    return;
+  }
+
+  const sanitizedImages = rawImages.map(sanitizeImageUrl).slice(0, 4);
   const created = await db.createProduct({
     ...parsed.data,
-    imageUrl: sanitizeImageUrl(parsed.data.imageUrl),
+    imageUrl: sanitizedImages[0],
     imageName: parsed.data.imageName || 'product-image',
+    images: sanitizedImages,
+    videoUrl: sanitizeVideoUrl(parsed.data.videoUrl),
+    videoName: parsed.data.videoUrl ? parsed.data.videoName || 'product-video' : '',
     sellerId: user.id,
     sellerName: user.role === 'admin' ? 'Luxora Official' : user.storeName || user.name,
   });
@@ -690,8 +744,24 @@ app.put('/api/products/:id', requireAuth, async (req: AuthedRequest, res) => {
   }
 
   const updates = { ...parsed.data };
-  if (updates.imageUrl) {
+  if (updates.images) {
+    if (updates.images.length === 0) {
+      res.status(400).json({ error: 'At least 1 product image is required.' });
+      return;
+    }
+    if (updates.images.length > 4) {
+      res.status(400).json({ error: 'Maximum 4 images allowed per product.' });
+      return;
+    }
+    updates.images = updates.images.map(sanitizeImageUrl).slice(0, 4);
+    updates.imageUrl = updates.images[0];
+  } else if (updates.imageUrl) {
     updates.imageUrl = sanitizeImageUrl(updates.imageUrl);
+    updates.images = [updates.imageUrl];
+  }
+  if ('videoUrl' in updates) {
+    updates.videoUrl = sanitizeVideoUrl(updates.videoUrl);
+    updates.videoName = updates.videoUrl ? updates.videoName || 'product-video' : '';
   }
 
   const updated = await db.updateProduct(existing.id, updates);

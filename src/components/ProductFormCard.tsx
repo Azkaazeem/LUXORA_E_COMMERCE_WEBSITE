@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { CloudUpload, Plus, X } from 'lucide-react';
+import { CloudUpload, Film, Plus, Star, Trash2, X } from 'lucide-react';
 import type { Product } from '../types';
 import { apiRequest } from '../utils/api';
-import { CATEGORIES } from '../utils/commerce';
+import { CATEGORIES, MAX_PRODUCT_IMAGES } from '../utils/commerce';
 
 interface ProductFormCardProps {
   initialProduct?: Product | null;
@@ -15,6 +15,9 @@ interface ProductFormCardProps {
     category: string;
     imageUrl: string;
     imageName: string;
+    images: string[];
+    videoUrl: string;
+    videoName: string;
     colors: string[];
     stock: number;
     status: 'Active' | 'Inactive';
@@ -24,6 +27,7 @@ interface ProductFormCardProps {
 }
 
 const EDITABLE_CATEGORIES = CATEGORIES.filter((c) => c !== 'All');
+const MAX_VIDEO_BYTES = 15 * 1024 * 1024;
 
 export function ProductFormCard({
   initialProduct,
@@ -32,47 +36,154 @@ export function ProductFormCard({
   onSubmit,
   onToast,
 }: ProductFormCardProps) {
+  const seedImages =
+    initialProduct?.images && initialProduct.images.length > 0
+      ? initialProduct.images.slice(0, MAX_PRODUCT_IMAGES)
+      : initialProduct?.imageUrl
+      ? [initialProduct.imageUrl]
+      : [];
+
   const [title, setTitle] = useState(initialProduct?.title || '');
   const [description, setDescription] = useState(initialProduct?.description || '');
   const [price, setPrice] = useState(initialProduct ? String(initialProduct.price) : '');
-  const [category, setCategory] = useState(initialProduct?.category || 'Bags');
+  const [category, setCategory] = useState(initialProduct?.category || 'Clothes');
   const [stock, setStock] = useState(initialProduct ? String(initialProduct.stock) : '15');
   const [status, setStatus] = useState<'Active' | 'Inactive'>(initialProduct?.status || 'Active');
   const [isNewArrival, setIsNewArrival] = useState(initialProduct?.isNewArrival || false);
   const [colors, setColors] = useState<string[]>(
     initialProduct?.colors?.length ? initialProduct.colors : ['#4f46e5']
   );
-  const [imageUrl, setImageUrl] = useState(initialProduct?.imageUrl || '');
+
+  const [images, setImages] = useState<string[]>(seedImages);
   const [imageName, setImageName] = useState(initialProduct?.imageName || '');
-  const [uploading, setUploading] = useState(false);
+  const [imageUrlInput, setImageUrlInput] = useState('');
+  const [uploadingImage, setUploadingImage] = useState(false);
+
+  const [videoUrl, setVideoUrl] = useState(initialProduct?.videoUrl || '');
+  const [videoName, setVideoName] = useState(initialProduct?.videoName || '');
+  const [uploadingVideo, setUploadingVideo] = useState(false);
+
   const [submitting, setSubmitting] = useState(false);
 
-  async function handleFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
+  const remainingImageSlots = Math.max(0, MAX_PRODUCT_IMAGES - images.length);
+
+  async function handleImageFilesSelect(e: React.ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(e.target.files || []);
+    e.target.value = '';
+    if (files.length === 0) return;
+
+    if (remainingImageSlots <= 0) {
+      onToast('Image limit reached', 'error', `You can add at most ${MAX_PRODUCT_IMAGES} images per product.`);
+      return;
+    }
+
+    const filesToUpload = files.slice(0, remainingImageSlots);
+    if (files.length > remainingImageSlots) {
+      onToast(
+        'Limit enforced',
+        'info',
+        `Only ${remainingImageSlots} more image${remainingImageSlots === 1 ? '' : 's'} allowed (max ${MAX_PRODUCT_IMAGES}).`
+      );
+    }
+
+    setUploadingImage(true);
+    try {
+      const uploadedUrls: string[] = [];
+      let lastFileName = '';
+      let providerUsed = 'local';
+
+      for (const file of filesToUpload) {
+        const formData = new FormData();
+        formData.append('image', file);
+        const res = await apiRequest<{ url: string; fileName: string; provider: string }>('/api/upload', {
+          method: 'POST',
+          formData,
+        });
+        uploadedUrls.push(res.url);
+        lastFileName = res.fileName;
+        providerUsed = res.provider;
+      }
+
+      setImages((prev) => [...prev, ...uploadedUrls].slice(0, MAX_PRODUCT_IMAGES));
+      if (!imageName && lastFileName) setImageName(lastFileName);
+
+      onToast(
+        uploadedUrls.length > 1 ? `${uploadedUrls.length} images uploaded` : 'Image uploaded',
+        'success',
+        providerUsed === 'cloudinary' ? 'Stored on Cloudinary.' : 'Saved locally (Cloudinary keys not set yet).'
+      );
+    } catch (err) {
+      onToast('Upload failed', 'error', err instanceof Error ? err.message : undefined);
+    } finally {
+      setUploadingImage(false);
+    }
+  }
+
+  function handleAddImageUrl() {
+    const trimmed = imageUrlInput.trim();
+    if (!trimmed) return;
+    if (images.length >= MAX_PRODUCT_IMAGES) {
+      onToast('Image limit reached', 'error', `Maximum ${MAX_PRODUCT_IMAGES} images allowed per product.`);
+      return;
+    }
+    if (!trimmed.startsWith('/') && !/^https?:\/\//i.test(trimmed)) {
+      onToast('Invalid image URL', 'error', 'Use an https:// URL or a valid relative path.');
+      return;
+    }
+    setImages((prev) => [...prev, trimmed].slice(0, MAX_PRODUCT_IMAGES));
+    setImageUrlInput('');
+  }
+
+  function removeImage(idx: number) {
+    setImages((prev) => prev.filter((_, i) => i !== idx));
+  }
+
+  function setAsCover(idx: number) {
+    setImages((prev) => {
+      if (idx <= 0 || idx >= prev.length) return prev;
+      const picked = prev[idx];
+      return [picked, ...prev.filter((_, i) => i !== idx)];
+    });
+  }
+
+  async function handleVideoFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
-    setUploading(true);
+
+    if (file.size > MAX_VIDEO_BYTES) {
+      onToast('Video too large', 'error', 'Please choose a short video clip under 15 MB.');
+      return;
+    }
+
+    setUploadingVideo(true);
     try {
       const formData = new FormData();
-      formData.append('image', file);
+      formData.append('video', file);
       const res = await apiRequest<{ url: string; fileName: string; provider: string }>(
-        '/api/upload',
+        '/api/upload-video',
         {
           method: 'POST',
           formData,
         }
       );
-      setImageUrl(res.url);
-      setImageName(res.fileName);
+      setVideoUrl(res.url);
+      setVideoName(res.fileName);
       onToast(
-        'Image uploaded',
+        'Short video attached',
         'success',
         res.provider === 'cloudinary' ? 'Stored on Cloudinary.' : 'Saved locally (Cloudinary keys not set yet).'
       );
     } catch (err) {
-      onToast('Upload failed', 'error', err instanceof Error ? err.message : undefined);
+      onToast('Video upload failed', 'error', err instanceof Error ? err.message : undefined);
     } finally {
-      setUploading(false);
+      setUploadingVideo(false);
     }
+  }
+
+  function clearVideo() {
+    setVideoUrl('');
+    setVideoName('');
   }
 
   function addColor() {
@@ -91,19 +202,27 @@ export function ProductFormCard({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!imageUrl.trim()) {
-      onToast('Product image required', 'error', 'Upload an image or paste a valid image URL.');
+    if (images.length === 0) {
+      onToast('Product image required', 'error', 'Add at least 1 image (up to 4 max).');
+      return;
+    }
+    if (images.length > MAX_PRODUCT_IMAGES) {
+      onToast('Too many images', 'error', `Maximum ${MAX_PRODUCT_IMAGES} images allowed per product.`);
       return;
     }
     setSubmitting(true);
     try {
+      const finalImages = images.slice(0, MAX_PRODUCT_IMAGES);
       await onSubmit({
         title: title.trim(),
         description: description.trim(),
         price: Number(price),
         category,
-        imageUrl: imageUrl.trim(),
+        imageUrl: finalImages[0],
         imageName: imageName || 'product-image',
+        images: finalImages,
+        videoUrl: videoUrl.trim(),
+        videoName: videoUrl.trim() ? videoName || 'product-video' : '',
         colors,
         stock: Number(stock || 0),
         status,
@@ -114,8 +233,11 @@ export function ProductFormCard({
         setDescription('');
         setPrice('');
         setStock('15');
-        setImageUrl('');
+        setImages([]);
         setImageName('');
+        setImageUrlInput('');
+        setVideoUrl('');
+        setVideoName('');
         setColors(['#4f46e5']);
         setIsNewArrival(false);
         setStatus('Active');
@@ -128,7 +250,7 @@ export function ProductFormCard({
   return (
     <form
       onSubmit={handleSubmit}
-      className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-4"
+      className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-5"
     >
       <div className="flex items-center justify-between">
         <h3 className="text-lg font-bold text-slate-900">
@@ -145,33 +267,164 @@ export function ProductFormCard({
         )}
       </div>
 
-      {/* Upload Zone matching original dashboard.html */}
+      {/* Multi-Image Upload Zone (strictly max 4 images) */}
       <div>
-        <label className="block text-xs font-bold text-slate-600 mb-1.5">Product Image</label>
-        <label className="h-[132px] border-2 border-dashed border-slate-200 hover:border-indigo-500 hover:bg-indigo-50/40 rounded-xl flex flex-col items-center justify-center cursor-pointer transition-colors overflow-hidden bg-slate-50">
-          {imageUrl ? (
-            <img src={imageUrl} alt="Preview" className="w-full h-full object-cover" />
-          ) : (
-            <>
-              <CloudUpload className="w-7 h-7 text-indigo-600 mb-1.5" />
-              <span className="text-xs font-semibold text-slate-600">
-                {uploading ? 'Uploading image...' : 'Click to upload image (PNG, JPG, WebP)'}
-              </span>
-            </>
-          )}
-          <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={handleFileSelect} hidden />
+        <div className="flex items-center justify-between mb-1.5">
+          <label className="text-xs font-bold text-slate-600">
+            Product Photos (up to {MAX_PRODUCT_IMAGES})
+          </label>
+          <span className="text-xs font-semibold text-indigo-600 tabular-nums">
+            {images.length} / {MAX_PRODUCT_IMAGES} images
+          </span>
+        </div>
+
+        {images.length > 0 && (
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-2.5">
+            {images.map((url, idx) => (
+              <div
+                key={`${url}-${idx}`}
+                className="relative group aspect-[4/3] rounded-xl overflow-hidden border border-slate-200 bg-slate-100"
+              >
+                <img src={url} alt={`Product photo ${idx + 1}`} className="w-full h-full object-cover" />
+                {idx === 0 && (
+                  <span className="absolute left-1.5 bottom-1.5 px-2 py-0.5 text-[10px] font-bold bg-indigo-600 text-white rounded-md">
+                    Cover
+                  </span>
+                )}
+                <div className="absolute top-1.5 right-1.5 flex items-center gap-1">
+                  {idx !== 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setAsCover(idx)}
+                      title="Set as cover image"
+                      aria-label={`Set image ${idx + 1} as cover`}
+                      className="p-1 rounded-md bg-white/95 text-indigo-600 hover:bg-indigo-600 hover:text-white shadow-sm cursor-pointer"
+                    >
+                      <Star className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => removeImage(idx)}
+                    title="Remove image"
+                    aria-label={`Remove image ${idx + 1}`}
+                    className="p-1 rounded-md bg-white/95 text-red-600 hover:bg-red-600 hover:text-white shadow-sm cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <label
+          className={`h-[104px] border-2 border-dashed rounded-xl flex flex-col items-center justify-center transition-colors bg-slate-50 ${
+            remainingImageSlots === 0
+              ? 'border-slate-200 opacity-60 cursor-not-allowed'
+              : 'border-slate-200 hover:border-indigo-500 hover:bg-indigo-50/40 cursor-pointer'
+          }`}
+        >
+          <CloudUpload className="w-6 h-6 text-indigo-600 mb-1" />
+          <span className="text-xs font-semibold text-slate-600 text-center px-3">
+            {uploadingImage
+              ? 'Uploading photos...'
+              : remainingImageSlots === 0
+              ? `Maximum ${MAX_PRODUCT_IMAGES} images added`
+              : `Click to upload photos (${remainingImageSlots} slot${remainingImageSlots === 1 ? '' : 's'} left)`}
+          </span>
+          <span className="text-[11px] text-slate-400 mt-0.5">PNG, JPG, WebP, GIF · select up to 4</span>
+          <input
+            type="file"
+            accept="image/png,image/jpeg,image/webp,image/gif"
+            multiple
+            disabled={remainingImageSlots === 0 || uploadingImage}
+            onChange={handleImageFilesSelect}
+            hidden
+          />
         </label>
-        <input
-          type="text"
-          value={imageUrl}
-          onChange={(e) => setImageUrl(e.target.value)}
-          placeholder="Or paste image URL (e.g. /src/assets/images/aesthetic_backpack_studio_1798303475488.jpg)"
-          aria-label="Product image URL"
-          className="mt-2 w-full px-3 py-2 text-xs border border-slate-200 rounded-lg bg-slate-50 focus:bg-white focus:border-indigo-600 outline-none"
-        />
+
+        <div className="mt-2 flex gap-2">
+          <input
+            type="text"
+            value={imageUrlInput}
+            onChange={(e) => setImageUrlInput(e.target.value)}
+            disabled={remainingImageSlots === 0}
+            placeholder="Or paste photo URL (max 4 total)"
+            aria-label="Add product image URL"
+            className="flex-1 px-3 py-2 text-xs border border-slate-200 rounded-lg bg-slate-50 focus:bg-white focus:border-indigo-600 outline-none disabled:opacity-60"
+          />
+          <button
+            type="button"
+            onClick={handleAddImageUrl}
+            disabled={remainingImageSlots === 0 || !imageUrlInput.trim()}
+            className="px-3 py-2 text-xs font-semibold bg-slate-100 hover:bg-indigo-50 hover:text-indigo-600 text-slate-700 rounded-lg disabled:opacity-50 cursor-pointer shrink-0"
+          >
+            Add Photo
+          </button>
+        </div>
       </div>
 
-      <label className="flex items-center gap-2.5 text-sm font-medium text-slate-700 cursor-pointer">
+      {/* Optional Short Product Video Upload Zone (strictly max 1 video) */}
+      <div className="pt-3 border-t border-slate-100">
+        <div className="flex items-center justify-between mb-1.5">
+          <label className="text-xs font-bold text-slate-600">
+            Short Product Video (optional, max 1)
+          </label>
+          <span className="text-[11px] font-medium text-slate-400">
+            MP4 / WebM / MOV · max 15 MB
+          </span>
+        </div>
+
+        {videoUrl ? (
+          <div className="rounded-xl overflow-hidden border border-slate-200 bg-slate-950">
+            <video src={videoUrl} controls className="w-full max-h-[220px] object-contain bg-black" />
+            <div className="flex items-center justify-between px-3 py-2 bg-slate-50 border-t border-slate-200">
+              <span className="text-xs font-medium text-slate-600 truncate pr-3">
+                {videoName || 'Attached product clip'}
+              </span>
+              <button
+                type="button"
+                onClick={clearVideo}
+                className="inline-flex items-center gap-1 text-xs font-semibold text-red-600 hover:text-red-700 cursor-pointer shrink-0"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Remove Video</span>
+              </button>
+            </div>
+          </div>
+        ) : (
+          <>
+            <label className="h-[88px] border-2 border-dashed border-slate-200 hover:border-indigo-500 hover:bg-indigo-50/40 rounded-xl flex flex-col items-center justify-center cursor-pointer transition-colors bg-slate-50">
+              <Film className="w-5 h-5 text-indigo-600 mb-1" />
+              <span className="text-xs font-semibold text-slate-600">
+                {uploadingVideo ? 'Uploading short video...' : 'Click to upload 1 short product video'}
+              </span>
+              <span className="text-[11px] text-slate-400 mt-0.5">Ideal clip length: 10–30 seconds</span>
+              <input
+                type="file"
+                accept="video/mp4,video/webm,video/quicktime,video/ogg"
+                disabled={uploadingVideo}
+                onChange={handleVideoFileSelect}
+                hidden
+              />
+            </label>
+            <input
+              type="text"
+              value={videoUrl}
+              onChange={(e) => {
+                setVideoUrl(e.target.value);
+                if (e.target.value.trim()) setVideoName('product-video');
+              }}
+              placeholder="Or paste direct MP4/WebM video URL"
+              aria-label="Product video URL"
+              className="mt-2 w-full px-3 py-2 text-xs border border-slate-200 rounded-lg bg-slate-50 focus:bg-white focus:border-indigo-600 outline-none"
+            />
+          </>
+        )}
+      </div>
+
+      <label className="flex items-center gap-2.5 text-sm font-medium text-slate-700 cursor-pointer pt-2 border-t border-slate-100">
         <input
           type="checkbox"
           checked={isNewArrival}
@@ -325,7 +578,7 @@ export function ProductFormCard({
 
       <button
         type="submit"
-        disabled={submitting || uploading}
+        disabled={submitting || uploadingImage || uploadingVideo}
         className="w-full py-3.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-sm font-semibold rounded-xl transition-colors cursor-pointer"
       >
         {submitting ? 'Saving...' : submitLabel}

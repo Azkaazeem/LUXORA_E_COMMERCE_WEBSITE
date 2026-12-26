@@ -137,6 +137,21 @@ export function sanitizeImageUrl(url: string): string {
   return DEFAULT_PRODUCT_IMAGE;
 }
 
+export function sanitizeVideoUrl(url: string | undefined): string {
+  const trimmed = (url || '').trim();
+  if (!trimmed) return '';
+  if (trimmed.startsWith('/')) return trimmed;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return trimmed;
+    }
+  } catch {
+    return '';
+  }
+  return '';
+}
+
 export interface AuthedRequest extends Request {
   user?: SafeUser;
 }

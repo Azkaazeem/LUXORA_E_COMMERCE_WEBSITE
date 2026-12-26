@@ -3,10 +3,12 @@ import assert from 'node:assert/strict';
 import {
   calculateCartTotals,
   canSellerPublish,
+  dedupeProductsByImage,
   DELIVERY_FEE,
   filterAndSortProducts,
   getAllowedRoleTransitions,
   isConfirmPhraseValid,
+  MAX_PRODUCT_IMAGES,
 } from './commerce';
 import type { Product } from '../types';
 
@@ -151,4 +153,14 @@ test('filterAndSortProducts filters by category, search, new arrival, and sorts 
   const bySeller = filterAndSortProducts(sampleProducts, { seller: 'Style Hub' });
   assert.equal(bySeller.length, 1);
   assert.equal(bySeller[0].id, '3');
+});
+
+test('dedupeProductsByImage keeps only first product per imageUrl and enforces max 4 images constant', () => {
+  assert.equal(MAX_PRODUCT_IMAGES, 4);
+  const dup: Product = { ...sampleProducts[0], id: '4', title: 'Duplicate Photo Item' };
+  const deduped = dedupeProductsByImage([sampleProducts[0], dup, sampleProducts[1]]);
+  assert.deepEqual(
+    deduped.map((p) => p.id),
+    ['1', '2']
+  );
 });

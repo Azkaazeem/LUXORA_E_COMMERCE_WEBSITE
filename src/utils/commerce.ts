@@ -1,16 +1,26 @@
 import type { Product, UserRole, SellerStatus } from '../types';
 
 export const DELIVERY_FEE = 140;
+export const MAX_PRODUCT_IMAGES = 4;
 export const DOUBLE_CONFIRM_PHRASE = 'yes confirm';
 export const CATEGORIES = [
   'All',
+  'Clothes',
+  'Sweaters',
+  'Books',
+  'Gifts',
+  'Skincare',
+  'Fragrance',
+  'Jewelry',
+  'Plants',
+  'Stationery',
+  'Kitchen',
+  'Home Living',
   'Bags',
   'Shoes',
   'Watches',
-  'Accessories',
   'Electronics',
-  'Home Living',
-  'Apparel',
+  'Accessories',
 ] as const;
 
 export const PROVINCES = ['Sindh', 'Punjab', 'KPK', 'Balochistan', 'Islamabad'] as const;
@@ -114,4 +124,16 @@ export function filterAndSortProducts(
   }
 
   return result;
+}
+
+export function dedupeProductsByImage(products: Product[]): Product[] {
+  const seen = new Set<string>();
+  const unique: Product[] = [];
+  for (const p of products) {
+    const key = (p.imageUrl || '').trim();
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    unique.push(p);
+  }
+  return unique;
 }

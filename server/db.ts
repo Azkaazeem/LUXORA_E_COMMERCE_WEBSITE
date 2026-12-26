@@ -127,6 +127,9 @@ class LuxoraDatabase {
         category: p.category,
         imageUrl: p.imageUrl,
         imageName: p.imageName,
+        images: p.images && p.images.length > 0 ? p.images.slice(0, 4) : [p.imageUrl],
+        videoUrl: p.videoUrl || '',
+        videoName: p.videoName || '',
         colors: p.colors,
         stock: p.stock,
         status: p.status,
@@ -196,25 +199,28 @@ class LuxoraDatabase {
     }
 
     const toInsert = [];
-    for (const p of SEED_PRODUCTS) {
+    for (let idx = 0; idx < SEED_PRODUCTS.length; idx++) {
+      const p = SEED_PRODUCTS[idx];
       const sellerInfo = sellerMap.get(p.sellerEmail.toLowerCase());
       const sellerId = sellerInfo?.id || 'luxora_official';
       const sellerName = sellerInfo?.storeName || p.sellerName;
       const existing = existingByTitle.get(p.title.toLowerCase());
+      const targetCreatedAt = new Date(Date.now() - idx * 1_800_000);
 
       if (existing) {
-        const currentImg = String(existing.imageUrl || '');
-        const currentSellerId = String(existing.sellerId || '');
-        if (currentImg.startsWith('/assets/products/') || currentSellerId === 'luxora_official') {
-          await ProductModel.findByIdAndUpdate(existing._id, {
-            $set: {
-              imageUrl: p.imageUrl,
-              imageName: p.imageName,
-              sellerId,
-              sellerName,
-            },
-          });
-        }
+        await ProductModel.findByIdAndUpdate(existing._id, {
+          $set: {
+            category: p.category,
+            imageUrl: p.imageUrl,
+            imageName: p.imageName,
+            images: p.images && p.images.length > 0 ? p.images.slice(0, 4) : [p.imageUrl],
+            videoUrl: p.videoUrl || '',
+            videoName: p.videoName || '',
+            sellerId,
+            sellerName,
+            createdAt: targetCreatedAt,
+          },
+        });
         continue;
       }
 
@@ -225,12 +231,16 @@ class LuxoraDatabase {
         category: p.category,
         imageUrl: p.imageUrl,
         imageName: p.imageName,
+        images: p.images && p.images.length > 0 ? p.images.slice(0, 4) : [p.imageUrl],
+        videoUrl: p.videoUrl || '',
+        videoName: p.videoName || '',
         colors: p.colors,
         stock: p.stock,
         status: p.status,
         isNewArrival: p.isNewArrival,
         sellerId,
         sellerName,
+        createdAt: targetCreatedAt,
         reviews: p.reviews.map((r) => ({
           userId: 'seed_customer',
           userName: r.userName,
@@ -310,6 +320,14 @@ class LuxoraDatabase {
       category: String(doc.category || 'Accessories'),
       imageUrl: String(doc.imageUrl || ''),
       imageName: String(doc.imageName || 'product-image'),
+      images:
+        Array.isArray(doc.images) && doc.images.length > 0
+          ? doc.images.map(String).slice(0, 4)
+          : doc.imageUrl
+          ? [String(doc.imageUrl)]
+          : [],
+      videoUrl: String(doc.videoUrl || ''),
+      videoName: String(doc.videoName || ''),
       colors: Array.isArray(doc.colors) ? doc.colors.map(String) : ['#4f46e5'],
       stock: Number(doc.stock ?? 0),
       status: (doc.status as ProductStatus) || 'Active',
@@ -756,7 +774,19 @@ class LuxoraDatabase {
     updates: Partial<
       Pick<
         ProductDTO,
-        'title' | 'description' | 'price' | 'category' | 'imageUrl' | 'imageName' | 'colors' | 'stock' | 'status' | 'isNewArrival'
+        | 'title'
+        | 'description'
+        | 'price'
+        | 'category'
+        | 'imageUrl'
+        | 'imageName'
+        | 'images'
+        | 'videoUrl'
+        | 'videoName'
+        | 'colors'
+        | 'stock'
+        | 'status'
+        | 'isNewArrival'
       >
     >
   ): Promise<ProductDTO | null> {

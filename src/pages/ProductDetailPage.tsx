@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { ArrowLeft, Heart, ShoppingCart, Star } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { ArrowLeft, Heart, Play, ShoppingCart, Star } from 'lucide-react';
 import type { Product, SafeUser } from '../types';
 import { formatRs } from '../utils/commerce';
 import { SafeImage } from '../components/SafeImage';
@@ -28,11 +28,29 @@ export function ProductDetailPage({
   onToggleWishlist,
   onSubmitReview,
 }: ProductDetailPageProps) {
+  const galleryImages =
+    product.images && product.images.length > 0
+      ? product.images.slice(0, 4)
+      : [product.imageUrl];
+  const hasVideo = Boolean(product.videoUrl);
+
   const [selectedColor, setSelectedColor] = useState(product.colors[0] || '#4f46e5');
+  const [selectedMedia, setSelectedMedia] = useState<number | 'video'>(0);
   const [quantity, setQuantity] = useState(1);
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState('');
   const [submittingReview, setSubmittingReview] = useState(false);
+
+  useEffect(() => {
+    setSelectedColor(product.colors[0] || '#4f46e5');
+    setSelectedMedia(0);
+    setQuantity(1);
+  }, [product.id]);
+
+  const activeImage =
+    typeof selectedMedia === 'number'
+      ? galleryImages[selectedMedia] || galleryImages[0]
+      : galleryImages[0];
 
   const isWishlisted = Boolean(user?.wishlist?.includes(product.id));
 
@@ -61,15 +79,61 @@ export function ProductDetailPage({
       </button>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-14 items-start">
-        {/* Product Image */}
-        <div className="bg-white rounded-[28px] overflow-hidden border border-slate-100 shadow-[0_20px_50px_rgba(15,23,42,0.06)] lg:sticky lg:top-[88px]">
-          <div className="aspect-[4/3] w-full bg-slate-100">
-            <SafeImage
-              src={product.imageUrl}
-              alt={product.title}
-              className="w-full h-full object-cover"
-            />
+        {/* Product Media Gallery (up to 4 photos + optional short video) */}
+        <div className="space-y-3 lg:sticky lg:top-[88px]">
+          <div className="bg-white rounded-[28px] overflow-hidden border border-slate-100 shadow-[0_20px_50px_rgba(15,23,42,0.06)]">
+            <div className="aspect-[4/3] w-full bg-slate-100 flex items-center justify-center">
+              {selectedMedia === 'video' && hasVideo ? (
+                <video
+                  src={product.videoUrl}
+                  controls
+                  autoPlay
+                  className="w-full h-full object-contain bg-black"
+                />
+              ) : (
+                <SafeImage
+                  src={activeImage}
+                  alt={product.title}
+                  className="w-full h-full object-cover"
+                />
+              )}
+            </div>
           </div>
+
+          {(galleryImages.length > 1 || hasVideo) && (
+            <div className="flex items-center gap-2.5 overflow-x-auto pb-1">
+              {galleryImages.map((imgUrl, idx) => (
+                <button
+                  key={`${product.id}-thumb-${idx}`}
+                  type="button"
+                  onClick={() => setSelectedMedia(idx)}
+                  aria-label={`Show photo ${idx + 1} of ${galleryImages.length}`}
+                  className={`relative w-20 aspect-[4/3] rounded-xl overflow-hidden border-2 shrink-0 cursor-pointer transition-all ${
+                    selectedMedia === idx
+                      ? 'border-indigo-600 ring-2 ring-indigo-100'
+                      : 'border-slate-200 hover:border-indigo-300 opacity-85 hover:opacity-100'
+                  }`}
+                >
+                  <SafeImage src={imgUrl} alt={`${product.title} view ${idx + 1}`} className="w-full h-full object-cover" />
+                </button>
+              ))}
+              {hasVideo && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedMedia('video')}
+                  aria-label="Play product video"
+                  className={`relative w-20 aspect-[4/3] rounded-xl overflow-hidden border-2 shrink-0 cursor-pointer bg-slate-900 flex flex-col items-center justify-center text-white transition-all ${
+                    selectedMedia === 'video'
+                      ? 'border-indigo-600 ring-2 ring-indigo-100'
+                      : 'border-slate-200 hover:border-indigo-400'
+                  }`}
+                >
+                  <Play className="w-5 h-5 fill-white mb-0.5" />
+                  <span className="text-[10px] font-semibold tracking-wide">Video</span>
+                </button>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Purchase Module */}

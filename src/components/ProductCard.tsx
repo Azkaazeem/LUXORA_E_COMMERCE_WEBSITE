@@ -40,10 +40,16 @@ export function ProductCard({
               <span className="truncate text-slate-400">{product.sellerName}</span>
             </>
           )}
-          {product.isNewArrival && (
+          {product.images && product.images.length > 1 && (
             <>
               <span aria-hidden="true" className="shrink-0">·</span>
-              <span className="text-indigo-600 font-semibold shrink-0">New</span>
+              <span className="text-slate-400 shrink-0 tabular-nums">{product.images.length} photos</span>
+            </>
+          )}
+          {product.videoUrl && (
+            <>
+              <span aria-hidden="true" className="shrink-0">·</span>
+              <span className="text-indigo-600 font-semibold shrink-0">Video</span>
             </>
           )}
         </div>

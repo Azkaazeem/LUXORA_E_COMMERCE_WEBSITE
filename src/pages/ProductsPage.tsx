@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Search, SlidersHorizontal } from 'lucide-react';
 import type { Product } from '../types';
-import { CATEGORIES, filterAndSortProducts, formatRs } from '../utils/commerce';
+import { CATEGORIES, dedupeProductsByImage, filterAndSortProducts, formatRs } from '../utils/commerce';
 import { ProductCard } from '../components/ProductCard';
 
 interface ProductsPageProps {
@@ -24,6 +24,7 @@ export function ProductsPage({
   const [seller, setSeller] = useState<string>('All');
   const [sort, setSort] = useState<'newest' | 'price_asc' | 'price_desc' | 'rating'>('newest');
   const [arrivalOnly, setArrivalOnly] = useState(initialArrivalOnly);
+  const [uniquePhotosOnly, setUniquePhotosOnly] = useState(true);
   const [maxPrice, setMaxPrice] = useState(25000);
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
 
@@ -32,18 +33,18 @@ export function ProductsPage({
     [products]
   );
 
-  const filtered = useMemo(
-    () =>
-      filterAndSortProducts(products, {
-        search,
-        category,
-        seller,
-        sort,
-        arrivalOnly,
-        maxPrice,
-      }),
-    [products, search, category, seller, sort, arrivalOnly, maxPrice]
-  );
+  const filtered = useMemo(() => {
+    const base = filterAndSortProducts(products, {
+      search,
+      category,
+      seller,
+      sort,
+      arrivalOnly,
+      maxPrice,
+    });
+    const shouldDedupe = uniquePhotosOnly && category === 'All' && seller === 'All' && !search.trim();
+    return shouldDedupe ? dedupeProductsByImage(base) : base;
+  }, [products, search, category, seller, sort, arrivalOnly, uniquePhotosOnly, maxPrice]);
 
   function resetFilters() {
     setSearch('');
@@ -51,6 +52,7 @@ export function ProductsPage({
     setSeller('All');
     setSort('newest');
     setArrivalOnly(false);
+    setUniquePhotosOnly(true);
     setMaxPrice(25000);
   }
 
@@ -180,7 +182,16 @@ export function ProductsPage({
             />
           </div>
 
-          <div className="pt-4 border-t border-slate-100">
+          <div className="pt-4 border-t border-slate-100 space-y-2.5">
+            <label className="flex items-center gap-2.5 text-sm font-medium text-slate-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={uniquePhotosOnly}
+                onChange={(e) => setUniquePhotosOnly(e.target.checked)}
+                className="w-4 h-4 accent-indigo-600 rounded"
+              />
+              <span>Unique photos only</span>
+            </label>
             <label className="flex items-center gap-2.5 text-sm font-medium text-slate-700 cursor-pointer">
               <input
                 type="checkbox"

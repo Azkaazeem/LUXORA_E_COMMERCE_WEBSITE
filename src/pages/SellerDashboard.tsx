@@ -107,6 +107,9 @@ export function SellerDashboard({
     category: string;
     imageUrl: string;
     imageName: string;
+    images: string[];
+    videoUrl: string;
+    videoName: string;
     colors: string[];
     stock: number;
     status: 'Active' | 'Inactive';
