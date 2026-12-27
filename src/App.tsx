@@ -11,6 +11,7 @@ import { apiRequest, setAccessToken } from './utils/api';
 import { Navbar } from './components/Navbar';
 import { CartDrawer } from './components/CartDrawer';
 import { AuthPromptModal } from './components/AuthPromptModal';
+import { LogoutConfirmModal } from './components/LogoutConfirmModal';
 import {
   DoubleConfirmModal,
   type DoubleConfirmRequest,
@@ -47,6 +48,8 @@ export default function App() {
   const [cartSubtotal, setCartSubtotal] = useState(0);
   const [cartOpen, setCartOpen] = useState(false);
   const [authPromptOpen, setAuthPromptOpen] = useState(false);
+  const [logoutModalOpen, setLogoutModalOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
   const [confirmRequest, setConfirmRequest] = useState<DoubleConfirmRequest | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
@@ -159,11 +162,19 @@ export default function App() {
     }
   }
 
+  function requestLogout() {
+    setLogoutModalOpen(true);
+  }
+
   async function handleLogout() {
+    setLoggingOut(true);
     try {
       await apiRequest('/api/auth/logout', { method: 'POST' });
     } catch {
       // ignore logout error
+    } finally {
+      setLoggingOut(false);
+      setLogoutModalOpen(false);
     }
     setAccessToken(null);
     setUser(null);
@@ -304,7 +315,7 @@ export default function App() {
         cartCount={cartCount}
         onNavigate={navigate}
         onOpenCart={() => setCartOpen(true)}
-        onLogout={() => void handleLogout()}
+        onLogout={requestLogout}
       />
 
       <div className="flex-1">
@@ -369,7 +380,7 @@ export default function App() {
             onViewProduct={handleViewProduct}
             onAddToCart={(p) => void handleAddToCart(p)}
             onNavigate={navigate}
-            onLogout={() => void handleLogout()}
+            onLogout={requestLogout}
             onToast={pushToast}
           />
         )}
@@ -381,7 +392,7 @@ export default function App() {
             onUserUpdated={setUser}
             onCatalogChanged={() => void loadProducts()}
             onRequestConfirm={setConfirmRequest}
-            onLogout={() => void handleLogout()}
+            onLogout={requestLogout}
             onToast={pushToast}
           />
         )}
@@ -391,7 +402,7 @@ export default function App() {
             user={user}
             onCatalogChanged={() => void loadProducts()}
             onRequestConfirm={setConfirmRequest}
-            onLogout={() => void handleLogout()}
+            onLogout={requestLogout}
             onToast={pushToast}
           />
         )}
@@ -422,6 +433,14 @@ export default function App() {
       <DoubleConfirmModal
         request={confirmRequest}
         onClose={() => setConfirmRequest(null)}
+      />
+
+      <LogoutConfirmModal
+        open={logoutModalOpen}
+        userName={user?.name}
+        loading={loggingOut}
+        onCancel={() => setLogoutModalOpen(false)}
+        onConfirm={() => void handleLogout()}
       />
 
       <ToastStack toasts={toasts} onDismiss={dismissToast} />
