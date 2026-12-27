@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Mail, MapPin, MessageCircle } from 'lucide-react';
 import { apiRequest } from '../utils/api';
+import { validateEmailFormat } from '../utils/validation';
+import { WarningBanner } from '../components/WarningBanner';
 
 interface ContactPageProps {
   onToast: (title: string, tone: 'success' | 'error' | 'info', description?: string) => void;
@@ -12,9 +14,16 @@ export function ContactPage({ onToast }: ContactPageProps) {
   const [subject, setSubject] = useState('');
   const [message, setMessage] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [emailWarning, setEmailWarning] = useState('');
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    const err = validateEmailFormat(email);
+    if (err) {
+      setEmailWarning(err);
+      return;
+    }
+    setEmailWarning('');
     setSubmitting(true);
     try {
       await apiRequest('/api/contact', {
@@ -31,7 +40,12 @@ export function ContactPage({ onToast }: ContactPageProps) {
       setSubject('');
       setMessage('');
     } catch (err) {
-      onToast('Could not send message', 'error', err instanceof Error ? err.message : undefined);
+      const msg = err instanceof Error ? err.message : undefined;
+      if (msg && /email|domain|gmail/i.test(msg)) {
+        setEmailWarning(msg);
+      } else {
+        onToast('Could not send message', 'error', msg);
+      }
     } finally {
       setSubmitting(false);
     }
@@ -94,15 +108,30 @@ export function ContactPage({ onToast }: ContactPageProps) {
               aria-label="Your Name"
               className="w-full px-4 py-3 text-sm border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:border-indigo-600 focus:ring-4 focus:ring-indigo-100 outline-none"
             />
-            <input
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="Your Email"
-              aria-label="Your Email"
-              className="w-full px-4 py-3 text-sm border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:border-indigo-600 focus:ring-4 focus:ring-indigo-100 outline-none"
-            />
+            <div>
+              <input
+                type="email"
+                required
+                value={email}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  if (emailWarning) setEmailWarning('');
+                }}
+                placeholder="Your Real Email"
+                aria-label="Your Email"
+                className={`w-full px-4 py-3 text-sm border rounded-xl focus:bg-white focus:ring-4 outline-none ${
+                  emailWarning || (email.includes('@') && validateEmailFormat(email))
+                    ? 'border-amber-400 bg-amber-50/40 focus:border-amber-500 focus:ring-amber-100'
+                    : 'border-slate-200 bg-slate-50 focus:border-indigo-600 focus:ring-indigo-100'
+                }`}
+              />
+              {(emailWarning || (email.includes('@') && validateEmailFormat(email))) && (
+                <WarningBanner
+                  message={emailWarning || validateEmailFormat(email)!}
+                  compact
+                />
+              )}
+            </div>
           </div>
           <input
             type="text"

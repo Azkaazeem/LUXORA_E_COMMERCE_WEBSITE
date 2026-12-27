@@ -7,6 +7,8 @@ import { ProductCard } from '../components/ProductCard';
 import { AvatarEditor } from '../components/AvatarEditor';
 import { ConfirmActionModal } from '../components/ConfirmActionModal';
 import { MobileDashboardDrawer } from '../components/MobileDashboardDrawer';
+import { WarningBanner } from '../components/WarningBanner';
+import { validatePhoneNumber } from '../utils/validation';
 
 interface BuyerDashboardProps {
   user: SafeUser;
@@ -43,6 +45,7 @@ export function BuyerDashboard({
   const [city, setCity] = useState(user.city || '');
   const [address, setAddress] = useState(user.address || '');
   const [avatarUrl, setAvatarUrl] = useState(user.avatarUrl || '');
+  const [phoneError, setPhoneError] = useState('');
   const [savingProfile, setSavingProfile] = useState(false);
 
   const wishlistProducts = allProducts.filter((p) => user.wishlist.includes(p.id));
@@ -69,6 +72,12 @@ export function BuyerDashboard({
 
   async function handleSaveProfile(e: React.FormEvent) {
     e.preventDefault();
+    const err = validatePhoneNumber(phone);
+    if (err) {
+      setPhoneError(err);
+      return;
+    }
+    setPhoneError('');
     setSavingProfile(true);
     try {
       const res = await apiRequest<{ user: SafeUser }>('/api/auth/profile', {
@@ -360,9 +369,23 @@ export function BuyerDashboard({
                   type="tel"
                   required
                   value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  className="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:border-indigo-600 outline-none"
+                  onChange={(e) => {
+                    setPhone(e.target.value);
+                    if (phoneError) setPhoneError('');
+                  }}
+                  placeholder="0300-4829173"
+                  className={`w-full px-3.5 py-2.5 text-sm border rounded-xl focus:bg-white outline-none ${
+                    phoneError || (phone.replace(/\D/g, '').length >= 10 && validatePhoneNumber(phone))
+                      ? 'border-amber-400 bg-amber-50/40 focus:border-amber-500'
+                      : 'border-slate-200 bg-slate-50 focus:border-indigo-600'
+                  }`}
                 />
+                {(phoneError || (phone.replace(/\D/g, '').length >= 10 && validatePhoneNumber(phone))) && (
+                  <WarningBanner
+                    message={phoneError || validatePhoneNumber(phone)!}
+                    compact
+                  />
+                )}
               </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-600 mb-1">Province</label>

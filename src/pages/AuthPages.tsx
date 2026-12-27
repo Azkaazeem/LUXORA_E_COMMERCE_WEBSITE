@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { ArrowLeft, Eye, EyeOff, ShieldCheck, Store, UploadCloud, User } from 'lucide-react';
 import type { AppPage, HealthInfo, SafeUser } from '../types';
 import { apiRequest, setAccessToken } from '../utils/api';
+import { validateEmailFormat, validatePhoneNumber } from '../utils/validation';
+import { WarningBanner } from '../components/WarningBanner';
 
 interface AuthPagesProps {
   mode: 'login' | 'signup' | 'forgot';
@@ -21,6 +23,7 @@ export function AuthPages({
   const [showPass, setShowPass] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [errorTone, setErrorTone] = useState<'error' | 'warning'>('error');
 
   // Login state
   const [email, setEmail] = useState('');
@@ -93,6 +96,19 @@ export function AuthPages({
   async function handleSignup(e: React.FormEvent) {
     e.preventDefault();
     setError('');
+    setErrorTone('error');
+    const emailErr = validateEmailFormat(email);
+    if (emailErr) {
+      setErrorTone('warning');
+      setError(emailErr);
+      return;
+    }
+    const phoneErr = validatePhoneNumber(phone);
+    if (phoneErr) {
+      setErrorTone('warning');
+      setError(phoneErr);
+      return;
+    }
     if (password.length < 6) {
       setError('Password must be at least 6 characters long.');
       return;
@@ -143,7 +159,10 @@ export function AuthPages({
       setAccessToken(res.token);
       onAuthSuccess(res.user, res.devVerificationCode);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not create account.');
+      const message = err instanceof Error ? err.message : 'Could not create account.';
+      const isContactWarning = /email|domain|phone|number|gmail/i.test(message);
+      setErrorTone(isContactWarning ? 'warning' : 'error');
+      setError(message);
     } finally {
       setSubmitting(false);
     }
@@ -490,11 +509,13 @@ export function AuthPages({
               </div>
             )}
 
-            {error && (
+            {error && errorTone === 'warning' ? (
+              <WarningBanner message={error} />
+            ) : error ? (
               <div className="mb-4 px-4 py-3 rounded-xl bg-red-50 border border-red-200 text-xs font-medium text-red-700" role="alert">
                 {error}
               </div>
-            )}
+            ) : null}
 
             <form onSubmit={handleSignup} className="space-y-3">
               {/* Avatar preview matching original style.css */}
@@ -539,9 +560,16 @@ export function AuthPages({
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="Enter your email"
-                  className="w-full px-3.5 py-2.5 text-sm border border-slate-200 bg-slate-50 rounded-xl focus:bg-white focus:border-indigo-600 outline-none"
+                  placeholder="Enter your real email"
+                  className={`w-full px-3.5 py-2.5 text-sm border rounded-xl focus:bg-white outline-none ${
+                    email && validateEmailFormat(email)
+                      ? 'border-amber-400 bg-amber-50/40 focus:border-amber-500'
+                      : 'border-slate-200 bg-slate-50 focus:border-indigo-600'
+                  }`}
                 />
+                {email.includes('@') && validateEmailFormat(email) && (
+                  <WarningBanner message={validateEmailFormat(email)!} compact />
+                )}
               </div>
 
               <div>
@@ -580,9 +608,16 @@ export function AuthPages({
                   required
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
-                  placeholder="03001234567"
-                  className="w-full px-3.5 py-2.5 text-sm border border-slate-200 bg-slate-50 rounded-xl focus:bg-white focus:border-indigo-600 outline-none"
+                  placeholder="0300-4829173"
+                  className={`w-full px-3.5 py-2.5 text-sm border rounded-xl focus:bg-white outline-none ${
+                    phone.replace(/\D/g, '').length >= 10 && validatePhoneNumber(phone)
+                      ? 'border-amber-400 bg-amber-50/40 focus:border-amber-500'
+                      : 'border-slate-200 bg-slate-50 focus:border-indigo-600'
+                  }`}
                 />
+                {phone.replace(/\D/g, '').length >= 10 && validatePhoneNumber(phone) && (
+                  <WarningBanner message={validatePhoneNumber(phone)!} compact />
+                )}
               </div>
 
               {role === 'seller' && (

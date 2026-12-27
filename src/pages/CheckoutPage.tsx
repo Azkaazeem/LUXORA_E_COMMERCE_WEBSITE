@@ -5,6 +5,8 @@ import { apiRequest } from '../utils/api';
 import { calculateCartTotals, DELIVERY_FEE, formatRs, PROVINCES } from '../utils/commerce';
 import { SafeImage } from '../components/SafeImage';
 import { ConfirmActionModal } from '../components/ConfirmActionModal';
+import { WarningBanner } from '../components/WarningBanner';
+import { validatePhoneNumber } from '../utils/validation';
 
 interface CheckoutPageProps {
   user: SafeUser | null;
@@ -29,6 +31,7 @@ export function CheckoutPage({
   const [city, setCity] = useState(user?.city || '');
   const [address, setAddress] = useState(user?.address || '');
   const [submitting, setSubmitting] = useState(false);
+  const [phoneError, setPhoneError] = useState('');
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [cancellingOrder, setCancellingOrder] = useState(false);
   const [cancelModalOpen, setCancelModalOpen] = useState(false);
@@ -219,6 +222,12 @@ export function CheckoutPage({
 
   function handlePlaceOrderRequest(e: React.FormEvent) {
     e.preventDefault();
+    const err = validatePhoneNumber(phone);
+    if (err) {
+      setPhoneError(err);
+      return;
+    }
+    setPhoneError('');
     setConfirmOpen(true);
   }
 
@@ -310,10 +319,23 @@ export function CheckoutPage({
                   type="tel"
                   required
                   value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="03001234567"
-                  className="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:border-indigo-600 outline-none"
+                  onChange={(e) => {
+                    setPhone(e.target.value);
+                    if (phoneError) setPhoneError('');
+                  }}
+                  placeholder="0300-4829173"
+                  className={`w-full px-3.5 py-2.5 text-sm border rounded-xl focus:bg-white outline-none ${
+                    phoneError || (phone.replace(/\D/g, '').length >= 10 && validatePhoneNumber(phone))
+                      ? 'border-amber-400 bg-amber-50/40 focus:border-amber-500'
+                      : 'border-slate-200 bg-slate-50 focus:border-indigo-600'
+                  }`}
                 />
+                {(phoneError || (phone.replace(/\D/g, '').length >= 10 && validatePhoneNumber(phone))) && (
+                  <WarningBanner
+                    message={phoneError || validatePhoneNumber(phone)!}
+                    compact
+                  />
+                )}
               </div>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">

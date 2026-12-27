@@ -35,6 +35,7 @@ import {
   type SellerStatus,
   type UserRole,
 } from './server/types.ts';
+import { validateEmailWithMx, validatePhoneNumber } from './server/validation.ts';
 
 const app = express();
 const PORT = Number(process.env.PORT || 3000);
@@ -260,6 +261,17 @@ app.post('/api/auth/register', maybeParseAvatarUpload, async (req: AuthedRequest
   }
 
   const data = parsed.data;
+  const emailValidationError = await validateEmailWithMx(data.email);
+  if (emailValidationError) {
+    res.status(400).json({ error: emailValidationError });
+    return;
+  }
+  const phoneValidationError = validatePhoneNumber(data.phone);
+  if (phoneValidationError) {
+    res.status(400).json({ error: phoneValidationError });
+    return;
+  }
+
   const existing = await db.findUserByEmailWithSecret(data.email);
   if (existing) {
     res.status(409).json({ error: 'An account with this email already exists.' });
@@ -600,6 +612,13 @@ app.patch('/api/auth/profile', requireAuth, async (req: AuthedRequest, res) => {
     return;
   }
   const updates = { ...parsed.data };
+  if (updates.phone !== undefined) {
+    const phoneValidationError = validatePhoneNumber(updates.phone);
+    if (phoneValidationError) {
+      res.status(400).json({ error: phoneValidationError });
+      return;
+    }
+  }
   if (updates.avatarUrl !== undefined) {
     updates.avatarUrl = sanitizeAvatarUrl(updates.avatarUrl);
   }
@@ -1015,6 +1034,11 @@ app.post('/api/orders', requireAuth, async (req: AuthedRequest, res) => {
     res.status(400).json({ error: parsed.error.issues[0]?.message || 'Please complete delivery details.' });
     return;
   }
+  const orderPhoneError = validatePhoneNumber(parsed.data.phone);
+  if (orderPhoneError) {
+    res.status(400).json({ error: orderPhoneError });
+    return;
+  }
 
   let orderItems: OrderItemDTO[] = [];
 
@@ -1259,6 +1283,11 @@ app.post('/api/contact', async (req, res) => {
   const parsed = contactSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.issues[0]?.message || 'Please complete all fields.' });
+    return;
+  }
+  const contactEmailError = await validateEmailWithMx(parsed.data.email);
+  if (contactEmailError) {
+    res.status(400).json({ error: contactEmailError });
     return;
   }
   const msg = await db.createMessage(parsed.data);
