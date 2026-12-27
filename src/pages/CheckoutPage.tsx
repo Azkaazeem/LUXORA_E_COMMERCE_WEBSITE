@@ -4,6 +4,7 @@ import type { AppPage, CartItem, Order, Product, SafeUser } from '../types';
 import { apiRequest } from '../utils/api';
 import { calculateCartTotals, DELIVERY_FEE, formatRs, PROVINCES } from '../utils/commerce';
 import { SafeImage } from '../components/SafeImage';
+import { ConfirmActionModal } from '../components/ConfirmActionModal';
 
 interface CheckoutPageProps {
   user: SafeUser | null;
@@ -28,6 +29,7 @@ export function CheckoutPage({
   const [city, setCity] = useState(user?.city || '');
   const [address, setAddress] = useState(user?.address || '');
   const [submitting, setSubmitting] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const [confirmedOrder, setConfirmedOrder] = useState<Order | null>(null);
 
   const checkoutItems = buyNowItem
@@ -161,8 +163,12 @@ export function CheckoutPage({
     );
   }
 
-  async function handlePlaceOrder(e: React.FormEvent) {
+  function handlePlaceOrderRequest(e: React.FormEvent) {
     e.preventDefault();
+    setConfirmOpen(true);
+  }
+
+  async function submitConfirmedOrder() {
     setSubmitting(true);
     try {
       const payload = {
@@ -186,10 +192,12 @@ export function CheckoutPage({
         method: 'POST',
         body: payload,
       });
+      setConfirmOpen(false);
       setConfirmedOrder(res.order);
       onOrderComplete(res.order);
       onToast('Order placed successfully', 'success', `Order ${res.order.orderNumber} confirmed.`);
     } catch (err) {
+      setConfirmOpen(false);
       onToast('Order failed', 'error', err instanceof Error ? err.message : undefined);
     } finally {
       setSubmitting(false);
@@ -202,7 +210,7 @@ export function CheckoutPage({
         Checkout
       </h1>
       <form
-        onSubmit={handlePlaceOrder}
+        onSubmit={handlePlaceOrderRequest}
         className="grid grid-cols-1 lg:grid-cols-[1fr_360px] gap-6 items-start"
       >
         <div className="space-y-5">
@@ -374,6 +382,22 @@ export function CheckoutPage({
           </button>
         </aside>
       </form>
+
+      <ConfirmActionModal
+        open={confirmOpen}
+        tone="primary"
+        title="Confirm your order?"
+        description={`Place this Cash on Delivery order for ${totals.itemCount} item${totals.itemCount === 1 ? '' : 's'} totaling ${formatRs(totals.total)}? ${
+          buyNowItem
+            ? 'Click OK to confirm or Cancel to go back.'
+            : 'Click OK to place the order and clear your bag, or Cancel to keep your items saved.'
+        }`}
+        cancelLabel="Cancel"
+        confirmLabel="OK, Place Order"
+        loading={submitting}
+        onCancel={() => setConfirmOpen(false)}
+        onConfirm={() => void submitConfirmedOrder()}
+      />
     </main>
   );
 }

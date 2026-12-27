@@ -12,6 +12,7 @@ import { Navbar } from './components/Navbar';
 import { CartDrawer } from './components/CartDrawer';
 import { AuthPromptModal } from './components/AuthPromptModal';
 import { LogoutConfirmModal } from './components/LogoutConfirmModal';
+import { ConfirmActionModal } from './components/ConfirmActionModal';
 import {
   DoubleConfirmModal,
   type DoubleConfirmRequest,
@@ -50,6 +51,11 @@ export default function App() {
   const [authPromptOpen, setAuthPromptOpen] = useState(false);
   const [logoutModalOpen, setLogoutModalOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [pendingCartRemove, setPendingCartRemove] = useState<{
+    productId: string;
+    title: string;
+  } | null>(null);
+  const [removingCartItem, setRemovingCartItem] = useState(false);
   const [confirmRequest, setConfirmRequest] = useState<DoubleConfirmRequest | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
@@ -210,6 +216,10 @@ export default function App() {
   }
 
   async function handleUpdateCartQty(productId: string, color: string, quantity: number) {
+    if (quantity <= 0) {
+      requestRemoveCartItem(productId);
+      return;
+    }
     try {
       const res = await apiRequest<{ items: CartItem[]; subtotal: number }>(
         `/api/cart/${productId}`,
@@ -225,16 +235,30 @@ export default function App() {
     }
   }
 
-  async function handleRemoveCartItem(productId: string) {
+  function requestRemoveCartItem(productId: string) {
+    const target = cartItems.find((item) => item.productId === productId);
+    setPendingCartRemove({
+      productId,
+      title: target?.product.title || 'this item',
+    });
+  }
+
+  async function confirmRemoveCartItem() {
+    if (!pendingCartRemove) return;
+    setRemovingCartItem(true);
     try {
       const res = await apiRequest<{ items: CartItem[]; subtotal: number }>(
-        `/api/cart/${productId}`,
+        `/api/cart/${pendingCartRemove.productId}`,
         { method: 'DELETE' }
       );
       setCartItems(res.items);
       setCartSubtotal(res.subtotal);
+      pushToast('Removed from bag', 'info', `${pendingCartRemove.title} was removed.`);
     } catch (err) {
       pushToast('Could not remove item', 'error', err instanceof Error ? err.message : undefined);
+    } finally {
+      setRemovingCartItem(false);
+      setPendingCartRemove(null);
     }
   }
 
@@ -415,7 +439,7 @@ export default function App() {
         subtotal={cartSubtotal}
         onClose={() => setCartOpen(false)}
         onUpdateQty={(pid, col, qty) => void handleUpdateCartQty(pid, col, qty)}
-        onRemoveItem={(pid) => void handleRemoveCartItem(pid)}
+        onRemoveItem={requestRemoveCartItem}
         onCheckout={() => {
           setBuyNowItem(null);
           navigate('checkout');
@@ -433,6 +457,18 @@ export default function App() {
       <DoubleConfirmModal
         request={confirmRequest}
         onClose={() => setConfirmRequest(null)}
+      />
+
+      <ConfirmActionModal
+        open={Boolean(pendingCartRemove)}
+        tone="danger"
+        title="Remove item from bag?"
+        description={`Are you sure you want to remove "${pendingCartRemove?.title || 'this item'}" from your shopping bag? Choose Cancel to keep it saved.`}
+        cancelLabel="Cancel"
+        confirmLabel="OK, Remove"
+        loading={removingCartItem}
+        onCancel={() => setPendingCartRemove(null)}
+        onConfirm={() => void confirmRemoveCartItem()}
       />
 
       <LogoutConfirmModal
