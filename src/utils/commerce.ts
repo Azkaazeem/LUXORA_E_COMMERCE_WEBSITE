@@ -59,6 +59,22 @@ export function canSellerPublish(user: {
   return user.role === 'seller' && user.emailVerified && user.sellerStatus === 'approved';
 }
 
+export function canBuyerPlaceOrder(user: {
+  emailVerified: boolean;
+  isSuspended?: boolean;
+}): boolean {
+  if (user.isSuspended) return false;
+  return user.emailVerified;
+}
+
+export function canAdminApproveSeller(target: {
+  role: UserRole;
+  emailVerified: boolean;
+  isSuspended?: boolean;
+}): boolean {
+  return target.role === 'seller' && target.emailVerified && !target.isSuspended;
+}
+
 export function getAllowedRoleTransitions(currentRole: UserRole): ('buyer' | 'seller')[] {
   if (currentRole === 'admin') return [];
   return currentRole === 'buyer' ? ['seller'] : ['buyer'];

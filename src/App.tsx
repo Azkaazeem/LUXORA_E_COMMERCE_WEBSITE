@@ -163,8 +163,17 @@ export default function App() {
       );
       navigate('seller-dashboard');
     } else {
-      pushToast(`Welcome, ${loggedInUser.name}`, 'success', 'You can now shop and place orders.');
-      navigate('home');
+      if (!loggedInUser.emailVerified) {
+        pushToast(
+          'Verify your email address',
+          'info',
+          `Enter the 6-digit code sent to ${loggedInUser.email} to start placing orders.`
+        );
+        navigate('buyer-dashboard');
+      } else {
+        pushToast(`Welcome, ${loggedInUser.name}`, 'success', 'You can now shop and place orders.');
+        navigate('home');
+      }
     }
   }
 
@@ -399,6 +408,7 @@ export default function App() {
         {page === 'buyer-dashboard' && user && (
           <BuyerDashboard
             user={user}
+            devVerificationCode={devVerifyCode}
             allProducts={products}
             onUserUpdated={setUser}
             onViewProduct={handleViewProduct}

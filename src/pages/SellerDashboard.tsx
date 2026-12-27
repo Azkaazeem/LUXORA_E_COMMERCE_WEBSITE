@@ -324,7 +324,7 @@ export function SellerDashboard({
                     <div className="mt-3 space-y-3">
                       {previewCode && (
                         <div className="px-3.5 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800">
-                          SMTP is not configured yet. Your verification code is:{' '}
+                          Local preview code (SMTP not configured in this environment):{' '}
                           <strong className="font-mono text-sm">{previewCode}</strong>
                         </div>
                       )}

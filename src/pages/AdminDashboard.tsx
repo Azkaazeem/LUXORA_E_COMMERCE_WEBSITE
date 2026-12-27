@@ -26,7 +26,7 @@ import type {
   SafeUser,
 } from '../types';
 import { apiRequest } from '../utils/api';
-import { formatRs } from '../utils/commerce';
+import { canAdminApproveSeller, formatRs } from '../utils/commerce';
 import { ProductFormCard } from '../components/ProductFormCard';
 import { SafeImage } from '../components/SafeImage';
 import { MobileDashboardDrawer } from '../components/MobileDashboardDrawer';
@@ -165,6 +165,14 @@ export function AdminDashboard({
     target: SafeUser,
     sellerStatus: 'approved' | 'rejected' | 'suspended'
   ) {
+    if (sellerStatus === 'approved' && !canAdminApproveSeller(target)) {
+      onToast(
+        'Email verification required',
+        'error',
+        `${target.email} must verify their email with the 6-digit code before you can approve this store.`
+      );
+      return;
+    }
     const label = sellerStatus === 'approved' ? 'Approve Seller' : sellerStatus === 'rejected' ? 'Reject Seller' : 'Suspend Seller';
     onRequestConfirm({
       title: label,
@@ -645,9 +653,17 @@ export function AdminDashboard({
                         )}
                       </td>
                       <td className="py-3.5 px-4 text-xs font-semibold">
-                        <span className={u.emailVerified ? 'text-emerald-600' : 'text-amber-600'}>
-                          {u.emailVerified ? 'Verified' : 'Unverified'}
-                        </span>
+                        {u.emailVerified ? (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                            <Check className="w-3.5 h-3.5" />
+                            Verified
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-300">
+                            <ShieldAlert className="w-3.5 h-3.5" />
+                            Unverified
+                          </span>
+                        )}
                       </td>
                       <td className="py-3.5 px-4 text-xs text-slate-600 capitalize">
                         {u.role === 'seller' ? u.sellerStatus.replace('_', ' ') : '—'}
@@ -658,8 +674,14 @@ export function AdminDashboard({
                             {u.role === 'seller' && u.sellerStatus !== 'approved' && (
                               <button
                                 type="button"
+                                disabled={!canAdminApproveSeller(u)}
+                                title={
+                                  canAdminApproveSeller(u)
+                                    ? 'Approve this verified seller store'
+                                    : 'Seller must verify their email before approval'
+                                }
                                 onClick={() => requestSellerStatus(u, 'approved')}
-                                className="px-2.5 py-1.5 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg cursor-pointer"
+                                className="px-2.5 py-1.5 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed text-white rounded-lg cursor-pointer"
                               >
                                 Approve
                               </button>

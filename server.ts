@@ -293,8 +293,8 @@ app.post('/api/auth/register', maybeParseAvatarUpload, async (req: AuthedRequest
 
   const passwordHash = await hashPassword(data.password);
   const isSeller = data.role === 'seller';
-  const verificationCode = isSeller ? generateSixDigitCode() : null;
-  const verificationExpires = isSeller ? Date.now() + 30 * 60 * 1000 : null;
+  const verificationCode = generateSixDigitCode();
+  const verificationExpires = Date.now() + 30 * 60 * 1000;
 
   const user = await db.createUser({
     name: data.name,
@@ -303,7 +303,7 @@ app.post('/api/auth/register', maybeParseAvatarUpload, async (req: AuthedRequest
     phone: data.phone,
     role: data.role,
     avatarUrl: finalAvatarUrl,
-    emailVerified: !isSeller,
+    emailVerified: false,
     emailVerificationCode: verificationCode,
     emailVerificationExpires: verificationExpires,
     sellerStatus: isSeller ? 'pending_approval' : 'none',
@@ -311,21 +311,41 @@ app.post('/api/auth/register', maybeParseAvatarUpload, async (req: AuthedRequest
     storeDescription: isSeller ? data.storeDescription || '' : '',
   });
 
+  const smtpConfigured = isSmtpConfigured();
   let emailSent = false;
-  if (isSeller && verificationCode) {
-    const mailResult = await sendMailIfConfigured({
-      to: user.email,
-      subject: 'Verify your Luxora Seller Account',
-      text: `Your Luxora seller verification code is ${verificationCode}. It expires in 30 minutes.`,
-      html: `<div style="font-family:sans-serif"><h2>Verify your Luxora Seller Email</h2><p>Use this 6-digit code to verify your email address:</p><h1 style="color:#4f46e5;letter-spacing:6px">${verificationCode}</h1><p>This code expires in 30 minutes. After verification, an admin will review and approve your store.</p></div>`,
-    }).catch(() => ({ sent: false }));
-    emailSent = mailResult.sent;
+  let verificationWarning: string | undefined;
 
+  if (smtpConfigured) {
+    try {
+      const mailResult = await sendMailIfConfigured({
+        to: user.email,
+        subject: isSeller
+          ? 'Verify your Luxora Seller Account'
+          : 'Verify your Luxora Account',
+        text: `Your Luxora verification code is ${verificationCode}. It expires in 30 minutes.`,
+        html: `<div style="font-family:sans-serif"><h2>Verify your Luxora Email</h2><p>Use this 6-digit code to verify your email address (${user.email}):</p><h1 style="color:#4f46e5;letter-spacing:6px">${verificationCode}</h1><p>This code expires in 30 minutes.${
+          isSeller
+            ? ' After verification, an admin will review and approve your store.'
+            : ' Once verified, you can place orders on Luxora.'
+        }</p></div>`,
+      });
+      emailSent = mailResult.sent;
+    } catch (err) {
+      console.warn(
+        '[auth/register] Verification email delivery failed:',
+        err instanceof Error ? err.message : err
+      );
+      verificationWarning =
+        'We could not deliver the verification email right now. Please make sure your email address exists and can receive messages, then click Resend Code.';
+    }
+  }
+
+  if (isSeller) {
     await db.createNotification({
       recipientRole: 'admin',
       type: 'seller_request',
       title: 'New Seller Approval Request',
-      message: `${user.name} (${user.email}) registered store "${user.storeName}" and is awaiting email verification and admin approval.`,
+      message: `${user.name} (${user.email}) registered store "${user.storeName}" and must verify their email before admin approval.`,
       relatedId: user.id,
     });
   }
@@ -336,8 +356,9 @@ app.post('/api/auth/register', maybeParseAvatarUpload, async (req: AuthedRequest
   res.status(201).json({
     token,
     user,
-    verificationSent: isSeller ? emailSent : undefined,
-    devVerificationCode: isSeller && !emailSent ? verificationCode : undefined,
+    verificationSent: emailSent,
+    verificationWarning,
+    devVerificationCode: !smtpConfigured ? verificationCode : undefined,
   });
 });
 
@@ -396,16 +417,36 @@ app.post('/api/auth/resend-verification', requireAuth, async (req: AuthedRequest
     emailVerificationCode: code,
     emailVerificationExpires: Date.now() + 30 * 60 * 1000,
   });
-  const mailResult = await sendMailIfConfigured({
-    to: req.user!.email,
-    subject: 'Your new Luxora verification code',
-    text: `Your new Luxora verification code is ${code}.`,
-    html: `<p>Your new Luxora verification code is <strong style="font-size:20px;color:#4f46e5">${code}</strong>.</p>`,
-  }).catch(() => ({ sent: false }));
+  const smtpConfigured = isSmtpConfigured();
+  let emailSent = false;
+  if (smtpConfigured) {
+    try {
+      const mailResult = await sendMailIfConfigured({
+        to: req.user!.email,
+        subject: 'Your new Luxora verification code',
+        text: `Your new Luxora verification code is ${code}. It expires in 30 minutes.`,
+        html: `<p>Your new Luxora verification code is <strong style="font-size:20px;color:#4f46e5">${code}</strong>. It expires in 30 minutes.</p>`,
+      });
+      emailSent = mailResult.sent;
+    } catch (err) {
+      console.warn(
+        '[auth/resend-verification] Email delivery failed:',
+        err instanceof Error ? err.message : err
+      );
+      res.status(502).json({
+        error:
+          'Could not deliver the verification email. Please check that your email address exists and can receive messages.',
+      });
+      return;
+    }
+  }
 
   res.json({
-    message: mailResult.sent ? 'Verification code sent to your email.' : 'New verification code generated.',
-    devVerificationCode: mailResult.sent ? undefined : code,
+    message: emailSent
+      ? `Verification code sent to ${req.user!.email}. Check your inbox and spam folder.`
+      : 'New verification code generated.',
+    verificationSent: emailSent,
+    devVerificationCode: !smtpConfigured ? code : undefined,
   });
 });
 
@@ -1029,6 +1070,13 @@ app.delete('/api/wishlist/:productId', requireAuth, async (req: AuthedRequest, r
 // ==================== ORDERS ====================
 
 app.post('/api/orders', requireAuth, async (req: AuthedRequest, res) => {
+  if (!req.user!.emailVerified) {
+    res.status(403).json({
+      error:
+        'Please verify your email address with the 6-digit code sent to your inbox before placing an order.',
+    });
+    return;
+  }
   const parsed = orderSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.issues[0]?.message || 'Please complete delivery details.' });
@@ -1407,6 +1455,13 @@ app.patch(
     const target = await db.findUserById(req.params.id);
     if (!target || target.role !== 'seller') {
       res.status(404).json({ error: 'Seller account not found.' });
+      return;
+    }
+    if (parsed.data.sellerStatus === 'approved' && !target.emailVerified) {
+      res.status(400).json({
+        error:
+          'Cannot approve this seller because their email address has not been verified yet.',
+      });
       return;
     }
 

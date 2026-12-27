@@ -8,10 +8,12 @@ import { AvatarEditor } from '../components/AvatarEditor';
 import { ConfirmActionModal } from '../components/ConfirmActionModal';
 import { MobileDashboardDrawer } from '../components/MobileDashboardDrawer';
 import { WarningBanner } from '../components/WarningBanner';
+import { EmailVerificationCard } from '../components/EmailVerificationCard';
 import { validatePhoneNumber } from '../utils/validation';
 
 interface BuyerDashboardProps {
   user: SafeUser;
+  devVerificationCode?: string;
   allProducts: Product[];
   onUserUpdated: (user: SafeUser) => void;
   onViewProduct: (product: Product) => void;
@@ -23,6 +25,7 @@ interface BuyerDashboardProps {
 
 export function BuyerDashboard({
   user,
+  devVerificationCode,
   allProducts,
   onUserUpdated,
   onViewProduct,
@@ -217,8 +220,20 @@ export function BuyerDashboard({
           <h1 className="font-display font-extrabold text-2xl sm:text-3xl text-slate-900">
             Welcome, {user.name}
           </h1>
-          <p className="text-sm text-slate-500 mt-1">{user.email} · Buyer Account</p>
+          <p className="text-sm text-slate-500 mt-1">
+            {user.email} · Buyer Account ·{' '}
+            <span className={user.emailVerified ? 'text-emerald-600 font-semibold' : 'text-amber-600 font-semibold'}>
+              {user.emailVerified ? 'Email Verified' : 'Email Unverified'}
+            </span>
+          </p>
         </header>
+
+        <EmailVerificationCard
+          user={user}
+          devVerificationCode={devVerificationCode}
+          onUserUpdated={onUserUpdated}
+          onToast={onToast}
+        />
 
         {tab === 'orders' && (
           <section className="space-y-4">

@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   calculateCartTotals,
+  canAdminApproveSeller,
+  canBuyerPlaceOrder,
   canSellerPublish,
   dedupeProductsByImage,
   DELIVERY_FEE,
@@ -118,6 +120,19 @@ test('canSellerPublish enforces email verification and admin approval', () => {
     false
   );
   assert.equal(canSellerPublish({ role: 'admin', emailVerified: true, sellerStatus: 'none' }), true);
+});
+
+test('canBuyerPlaceOrder requires verified email and non-suspended account', () => {
+  assert.equal(canBuyerPlaceOrder({ emailVerified: false }), false);
+  assert.equal(canBuyerPlaceOrder({ emailVerified: true }), true);
+  assert.equal(canBuyerPlaceOrder({ emailVerified: true, isSuspended: true }), false);
+});
+
+test('canAdminApproveSeller blocks unverified or suspended sellers and non-sellers', () => {
+  assert.equal(canAdminApproveSeller({ role: 'seller', emailVerified: false }), false);
+  assert.equal(canAdminApproveSeller({ role: 'seller', emailVerified: true, isSuspended: true }), false);
+  assert.equal(canAdminApproveSeller({ role: 'buyer', emailVerified: true }), false);
+  assert.equal(canAdminApproveSeller({ role: 'seller', emailVerified: true }), true);
 });
 
 test('getAllowedRoleTransitions never allows promoting to admin or mutating admin', () => {

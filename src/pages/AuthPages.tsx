@@ -122,6 +122,7 @@ export function AuthPages({
       let res: {
         token: string;
         user: SafeUser;
+        verificationWarning?: string;
         devVerificationCode?: string;
       };
       if (avatarFile) {
@@ -157,6 +158,9 @@ export function AuthPages({
         });
       }
       setAccessToken(res.token);
+      if (res.verificationWarning) {
+        onToast('Verification email warning', 'error', res.verificationWarning);
+      }
       onAuthSuccess(res.user, res.devVerificationCode);
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Could not create account.';

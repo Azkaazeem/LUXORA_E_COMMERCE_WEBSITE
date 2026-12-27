@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { CheckCircle2, Truck, XCircle } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Truck, XCircle } from 'lucide-react';
 import type { AppPage, CartItem, Order, Product, SafeUser } from '../types';
 import { apiRequest } from '../utils/api';
-import { calculateCartTotals, DELIVERY_FEE, formatRs, PROVINCES } from '../utils/commerce';
+import { calculateCartTotals, canBuyerPlaceOrder, DELIVERY_FEE, formatRs, PROVINCES } from '../utils/commerce';
 import { SafeImage } from '../components/SafeImage';
 import { ConfirmActionModal } from '../components/ConfirmActionModal';
 import { WarningBanner } from '../components/WarningBanner';
@@ -220,8 +220,18 @@ export function CheckoutPage({
     );
   }
 
+  const emailVerifiedForCheckout = canBuyerPlaceOrder(user);
+
   function handlePlaceOrderRequest(e: React.FormEvent) {
     e.preventDefault();
+    if (!emailVerifiedForCheckout) {
+      onToast(
+        'Email verification required',
+        'error',
+        'Please verify your email address with the 6-digit code sent to your inbox before placing an order.'
+      );
+      return;
+    }
     const err = validatePhoneNumber(phone);
     if (err) {
       setPhoneError(err);
@@ -272,6 +282,29 @@ export function CheckoutPage({
       <h1 className="font-display font-extrabold text-2xl sm:text-3xl text-slate-900 mb-6">
         Checkout
       </h1>
+      {!emailVerifiedForCheckout && (
+        <div className="mb-6 rounded-2xl border border-amber-300 bg-amber-50 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <AlertTriangle className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
+            <div>
+              <p className="text-sm font-bold text-amber-950">Email verification required</p>
+              <p className="text-xs text-amber-900 mt-0.5">
+                Please verify your email ({user.email}) with the 6-digit code sent to your inbox
+                before placing an order.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() =>
+              onNavigate(user.role === 'seller' ? 'seller-dashboard' : 'buyer-dashboard')
+            }
+            className="px-4 py-2.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold rounded-xl shrink-0 cursor-pointer transition-colors"
+          >
+            Verify Email Now
+          </button>
+        </div>
+      )}
       <form
         onSubmit={handlePlaceOrderRequest}
         className="grid grid-cols-1 lg:grid-cols-[1fr_360px] gap-6 items-start"
@@ -451,10 +484,14 @@ export function CheckoutPage({
           <p className="text-xs text-slate-400 text-right mt-2">VAT included where applicable</p>
           <button
             type="submit"
-            disabled={submitting}
-            className="w-full mt-5 py-3.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white font-semibold text-sm rounded-xl transition-colors cursor-pointer"
+            disabled={submitting || !emailVerifiedForCheckout}
+            className="w-full mt-5 py-3.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold text-sm rounded-xl transition-colors cursor-pointer"
           >
-            {submitting ? 'Placing Order...' : 'Place Order'}
+            {!emailVerifiedForCheckout
+              ? 'Verify Email to Place Order'
+              : submitting
+                ? 'Placing Order...'
+                : 'Place Order'}
           </button>
         </aside>
       </form>
