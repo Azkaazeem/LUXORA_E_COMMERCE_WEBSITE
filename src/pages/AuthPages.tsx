@@ -32,8 +32,8 @@ export function AuthPages({
   const [phone, setPhone] = useState('');
   const [storeName, setStoreName] = useState('');
   const [storeDescription, setStoreDescription] = useState('');
-  const [avatarUrl, setAvatarUrl] = useState('');
-  const [avatarUploading, setAvatarUploading] = useState(false);
+  const [avatarFile, setAvatarFile] = useState<File | null>(null);
+  const [avatarPreview, setAvatarPreview] = useState('');
 
   // Forgot / Reset state
   const [forgotStep, setForgotStep] = useState<1 | 2>(1);
@@ -103,23 +103,43 @@ export function AuthPages({
     }
     setSubmitting(true);
     try {
-      const res = await apiRequest<{
+      let res: {
         token: string;
         user: SafeUser;
         devVerificationCode?: string;
-      }>('/api/auth/register', {
-        method: 'POST',
-        body: {
-          name,
-          email,
-          password,
-          phone,
-          role,
-          storeName: role === 'seller' ? storeName : undefined,
-          storeDescription: role === 'seller' ? storeDescription : undefined,
-          avatarUrl: avatarUrl || undefined,
-        },
-      });
+      };
+      if (avatarFile) {
+        const formData = new FormData();
+        formData.append('name', name);
+        formData.append('email', email);
+        formData.append('password', password);
+        formData.append('phone', phone);
+        formData.append('role', role);
+        if (role === 'seller') {
+          formData.append('storeName', storeName);
+          if (storeDescription) {
+            formData.append('storeDescription', storeDescription);
+          }
+        }
+        formData.append('avatar', avatarFile);
+        res = await apiRequest('/api/auth/register', {
+          method: 'POST',
+          formData,
+        });
+      } else {
+        res = await apiRequest('/api/auth/register', {
+          method: 'POST',
+          body: {
+            name,
+            email,
+            password,
+            phone,
+            role,
+            storeName: role === 'seller' ? storeName : undefined,
+            storeDescription: role === 'seller' ? storeDescription : undefined,
+          },
+        });
+      }
       setAccessToken(res.token);
       onAuthSuccess(res.user, res.devVerificationCode);
     } catch (err) {
@@ -129,22 +149,24 @@ export function AuthPages({
     }
   }
 
-  async function handleAvatarChange(e: React.ChangeEvent<HTMLInputElement>) {
+  function handleAvatarChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 2 * 1024 * 1024) {
-      onToast('Image too large', 'error', 'Please choose a photo smaller than 2 MB.');
+    if (!['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(file.type)) {
+      onToast('Unsupported format', 'error', 'Please choose a PNG, JPEG, WebP, or GIF image.');
+      e.target.value = '';
       return;
     }
-    setAvatarUploading(true);
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setAvatarUrl(reader.result);
-      }
-      setAvatarUploading(false);
-    };
-    reader.readAsDataURL(file);
+    if (file.size > 2 * 1024 * 1024) {
+      onToast('Image too large', 'error', 'Please choose a photo smaller than 2 MB.');
+      e.target.value = '';
+      return;
+    }
+    if (avatarPreview) {
+      URL.revokeObjectURL(avatarPreview);
+    }
+    setAvatarFile(file);
+    setAvatarPreview(URL.createObjectURL(file));
   }
 
   async function handleForgotSend(e: React.FormEvent) {
@@ -478,17 +500,17 @@ export function AuthPages({
               {/* Avatar preview matching original style.css */}
               <div className="flex justify-center mb-2">
                 <label className="w-[74px] h-[74px] rounded-full border-2 border-dashed border-indigo-500 bg-slate-50 hover:bg-indigo-50 flex flex-col items-center justify-center cursor-pointer overflow-hidden transition-colors">
-                  {avatarUrl ? (
-                    <img src={avatarUrl} alt="Avatar preview" className="w-full h-full object-cover" />
+                  {avatarPreview ? (
+                    <img src={avatarPreview} alt="Avatar preview" className="w-full h-full object-cover" />
                   ) : (
                     <>
                       <UploadCloud className="w-5 h-5 text-indigo-600" />
                       <span className="text-[10px] font-medium text-indigo-600 mt-0.5">
-                        {avatarUploading ? 'Loading' : 'Photo'}
+                        Photo
                       </span>
                     </>
                   )}
-                  <input type="file" accept="image/*" onChange={handleAvatarChange} hidden />
+                  <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={handleAvatarChange} hidden />
                 </label>
               </div>
 

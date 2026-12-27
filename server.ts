@@ -48,6 +48,11 @@ const upload = multer({
   limits: { fileSize: 5 * 1024 * 1024 },
 });
 
+const uploadAvatar = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 2 * 1024 * 1024 },
+});
+
 const uploadVideo = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 15 * 1024 * 1024 },
@@ -142,7 +147,7 @@ const registerSchema = z.object({
   role: z.enum(['buyer', 'seller']).default('buyer'),
   storeName: z.string().trim().max(100).optional(),
   storeDescription: z.string().trim().max(400).optional(),
-  avatarUrl: z.string().trim().max(500).optional(),
+  avatarUrl: z.string().trim().max(1000).optional(),
 });
 
 const loginSchema = z.object({
@@ -206,7 +211,40 @@ app.get('/api/health', async (_req, res) => {
 
 // ==================== AUTH ROUTES ====================
 
-app.post('/api/auth/register', async (req, res) => {
+function sanitizeAvatarUrl(url: string | undefined): string {
+  const trimmed = (url || '').trim();
+  if (!trimmed) return '';
+  if (trimmed.startsWith('/')) return trimmed;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return trimmed;
+    }
+  } catch {
+    return '';
+  }
+  return '';
+}
+
+function maybeParseAvatarUpload(req: AuthedRequest, res: Response, next: NextFunction): void {
+  if (!req.is('multipart/form-data')) {
+    next();
+    return;
+  }
+  uploadAvatar.single('avatar')(req, res, (err) => {
+    if (err) {
+      const msg =
+        err.code === 'LIMIT_FILE_SIZE'
+          ? 'Profile photo must be 2 MB or smaller.'
+          : err.message || 'Could not process profile photo.';
+      res.status(400).json({ error: msg });
+      return;
+    }
+    next();
+  });
+}
+
+app.post('/api/auth/register', maybeParseAvatarUpload, async (req: AuthedRequest, res) => {
   const rawRole = String(req.body?.role || 'buyer').toLowerCase();
   if (rawRole === 'admin') {
     res.status(403).json({
@@ -228,6 +266,19 @@ app.post('/api/auth/register', async (req, res) => {
     return;
   }
 
+  let finalAvatarUrl = sanitizeAvatarUrl(data.avatarUrl);
+  if (req.file) {
+    try {
+      const uploaded = await uploadImageAsset(req.file.buffer, req.file.mimetype, req.file.originalname);
+      finalAvatarUrl = uploaded.url;
+    } catch (err) {
+      res.status(400).json({
+        error: err instanceof Error ? err.message : 'Profile photo upload failed. Please choose a valid image.',
+      });
+      return;
+    }
+  }
+
   const passwordHash = await hashPassword(data.password);
   const isSeller = data.role === 'seller';
   const verificationCode = isSeller ? generateSixDigitCode() : null;
@@ -239,7 +290,7 @@ app.post('/api/auth/register', async (req, res) => {
     passwordHash,
     phone: data.phone,
     role: data.role,
-    avatarUrl: data.avatarUrl ? sanitizeImageUrl(data.avatarUrl) : '',
+    avatarUrl: finalAvatarUrl,
     emailVerified: !isSeller,
     emailVerificationCode: verificationCode,
     emailVerificationExpires: verificationExpires,
@@ -541,7 +592,7 @@ app.patch('/api/auth/profile', requireAuth, async (req: AuthedRequest, res) => {
     province: z.string().trim().max(60).optional(),
     storeName: z.string().trim().max(100).optional(),
     storeDescription: z.string().trim().max(400).optional(),
-    avatarUrl: z.string().trim().max(500).optional(),
+    avatarUrl: z.string().trim().max(1000).optional(),
   });
   const parsed = schema.safeParse(req.body);
   if (!parsed.success) {
@@ -549,8 +600,8 @@ app.patch('/api/auth/profile', requireAuth, async (req: AuthedRequest, res) => {
     return;
   }
   const updates = { ...parsed.data };
-  if (updates.avatarUrl) {
-    updates.avatarUrl = sanitizeImageUrl(updates.avatarUrl);
+  if (updates.avatarUrl !== undefined) {
+    updates.avatarUrl = sanitizeAvatarUrl(updates.avatarUrl);
   }
   const updated = await db.updateUser(req.user!.id, updates);
   res.json({ user: updated });
