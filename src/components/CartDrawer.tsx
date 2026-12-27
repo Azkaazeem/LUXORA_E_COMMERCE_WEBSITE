@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Minus, Plus, ShoppingBag, Trash2, X } from 'lucide-react';
 import type { CartItem, SafeUser } from '../types';
 import { formatRs } from '../utils/commerce';
@@ -26,17 +27,41 @@ export function CartDrawer({
   onCheckout,
   onSignIn,
 }: CartDrawerProps) {
-  if (!open) return null;
+  const [rendered, setRendered] = useState(open);
+
+  useEffect(() => {
+    if (open) {
+      setRendered(true);
+      return;
+    }
+    const timer = window.setTimeout(() => setRendered(false), 220);
+    return () => window.clearTimeout(timer);
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') onClose();
+    }
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [open, onClose]);
+
+  if (!rendered) return null;
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end">
       <div
-        className="absolute inset-0 bg-slate-900/45 backdrop-blur-[2px]"
+        className={`absolute inset-0 bg-slate-900/45 backdrop-blur-[2px] ${
+          open ? 'luxora-backdrop-in' : 'luxora-backdrop-out'
+        }`}
         onClick={onClose}
         aria-hidden="true"
       />
       <aside
-        className="relative w-full max-w-[410px] h-full bg-white shadow-2xl flex flex-col sm:rounded-l-3xl overflow-hidden"
+        className={`relative w-full max-w-[410px] h-full bg-white shadow-2xl flex flex-col sm:rounded-l-3xl overflow-hidden ${
+          open ? 'luxora-drawer-right-in' : 'luxora-drawer-right-out'
+        }`}
         aria-label="Shopping Bag"
       >
         <div className="flex items-center justify-between px-6 py-5 border-b border-slate-100">

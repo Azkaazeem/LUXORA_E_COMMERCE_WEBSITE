@@ -7,6 +7,7 @@ import {
   History,
   LogOut,
   Mail,
+  Menu,
   Pencil,
   ShieldAlert,
   ShoppingBag,
@@ -28,6 +29,7 @@ import { apiRequest } from '../utils/api';
 import { formatRs } from '../utils/commerce';
 import { ProductFormCard } from '../components/ProductFormCard';
 import { SafeImage } from '../components/SafeImage';
+import { MobileDashboardDrawer } from '../components/MobileDashboardDrawer';
 import type { DoubleConfirmRequest } from '../components/DoubleConfirmModal';
 
 type AdminTab =
@@ -55,6 +57,7 @@ export function AdminDashboard({
   onToast,
 }: AdminDashboardProps) {
   const [tab, setTab] = useState<AdminTab>('overview');
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [stats, setStats] = useState<AdminOverviewStats | null>(null);
   const [products, setProducts] = useState<Product[]>([]);
   const [users, setUsers] = useState<SafeUser[]>([]);
@@ -343,47 +346,90 @@ export function AdminDashboard({
     { id: 'audit', label: 'Audit Log', icon: History },
   ];
 
+  const renderAdminNav = (closeOnPick = false) => (
+    <nav className="flex flex-col gap-1 flex-1">
+      {navItems.map((item) => {
+        const Icon = item.icon;
+        return (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => {
+              setTab(item.id);
+              if (closeOnPick) setSidebarOpen(false);
+            }}
+            className={`flex items-center justify-between gap-2 px-4 py-3 rounded-xl text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+              tab === item.id
+                ? 'bg-indigo-50 text-indigo-600'
+                : 'text-slate-600 hover:bg-slate-50'
+            }`}
+          >
+            <span className="flex items-center gap-2.5">
+              <Icon className="w-4 h-4" />
+              <span>{item.label}</span>
+            </span>
+            {item.count ? (
+              <span className="text-[11px] font-bold bg-red-500 text-white px-2 py-0.5 rounded-full tabular-nums">
+                {item.count}
+              </span>
+            ) : null}
+          </button>
+        );
+      })}
+    </nav>
+  );
+
   return (
     <div className="min-h-[calc(100vh-68px)] bg-[#f1f5f9] flex flex-col lg:flex-row">
-      {/* Sidebar matching original dashboard.html */}
-      <aside className="w-full lg:w-[260px] bg-white border-b lg:border-b-0 lg:border-r border-slate-200 p-5 flex flex-col shrink-0">
+      {/* Mobile Sidebar Bar */}
+      <div className="lg:hidden bg-white border-b border-slate-200 px-4 py-3 flex items-center justify-between">
+        <div className="flex items-center gap-2 text-indigo-600 font-display font-extrabold text-base">
+          <ShoppingBag className="w-5 h-5" />
+          <span>Luxora Admin</span>
+        </div>
+        <button
+          type="button"
+          onClick={() => setSidebarOpen(true)}
+          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold cursor-pointer"
+          aria-label="Open Luxora Admin menu"
+        >
+          <Menu className="w-4 h-4" />
+          <span>Menu</span>
+        </button>
+      </div>
+
+      <MobileDashboardDrawer
+        open={sidebarOpen}
+        title="Luxora Admin"
+        onClose={() => setSidebarOpen(false)}
+      >
+        {renderAdminNav(true)}
+        <button
+          type="button"
+          onClick={() => {
+            setSidebarOpen(false);
+            onLogout();
+          }}
+          className="mt-4 flex items-center justify-center gap-2 py-3 bg-red-50 hover:bg-red-100 text-red-600 font-bold text-sm rounded-xl cursor-pointer transition-colors"
+        >
+          <LogOut className="w-4 h-4" />
+          <span>Logout</span>
+        </button>
+      </MobileDashboardDrawer>
+
+      {/* Desktop Sidebar */}
+      <aside className="hidden lg:flex w-[260px] bg-white border-r border-slate-200 p-5 flex-col shrink-0">
         <div className="flex items-center gap-2.5 text-indigo-600 font-display font-extrabold text-xl px-2 mb-5">
           <ShoppingBag className="w-6 h-6" />
           <span>Luxora Admin</span>
         </div>
 
-        <nav className="flex lg:flex-col gap-1 overflow-x-auto pb-2 lg:pb-0 flex-1">
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setTab(item.id)}
-                className={`flex items-center justify-between gap-2 px-4 py-3 rounded-xl text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-                  tab === item.id
-                    ? 'bg-indigo-50 text-indigo-600'
-                    : 'text-slate-600 hover:bg-slate-50'
-                }`}
-              >
-                <span className="flex items-center gap-2.5">
-                  <Icon className="w-4 h-4" />
-                  <span>{item.label}</span>
-                </span>
-                {item.count ? (
-                  <span className="text-[11px] font-bold bg-red-500 text-white px-2 py-0.5 rounded-full tabular-nums">
-                    {item.count}
-                  </span>
-                ) : null}
-              </button>
-            );
-          })}
-        </nav>
+        {renderAdminNav(false)}
 
         <button
           type="button"
           onClick={onLogout}
-          className="mt-4 hidden lg:flex items-center justify-center gap-2 py-3 bg-red-50 hover:bg-red-100 text-red-600 font-bold text-sm rounded-xl cursor-pointer transition-colors"
+          className="mt-4 flex items-center justify-center gap-2 py-3 bg-red-50 hover:bg-red-100 text-red-600 font-bold text-sm rounded-xl cursor-pointer transition-colors"
         >
           <LogOut className="w-4 h-4" />
           <span>Logout</span>

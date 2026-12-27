@@ -1,6 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
-  LayoutDashboard,
   LogOut,
   Menu,
   ShoppingCart,
@@ -8,6 +7,7 @@ import {
   X,
 } from 'lucide-react';
 import type { AppPage, SafeUser } from '../types';
+import { getInitials } from './AvatarEditor';
 
 interface NavbarProps {
   page: AppPage;
@@ -27,6 +27,25 @@ export function Navbar({
   onLogout,
 }: NavbarProps) {
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawerRendered, setDrawerRendered] = useState(false);
+
+  useEffect(() => {
+    if (drawerOpen) {
+      setDrawerRendered(true);
+      return;
+    }
+    const timer = window.setTimeout(() => setDrawerRendered(false), 220);
+    return () => window.clearTimeout(timer);
+  }, [drawerOpen]);
+
+  useEffect(() => {
+    if (!drawerOpen) return;
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') setDrawerOpen(false);
+    }
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [drawerOpen]);
 
   const dashboardPage: AppPage =
     user?.role === 'admin'
@@ -118,16 +137,19 @@ export function Navbar({
               <button
                 type="button"
                 onClick={() => go(dashboardPage)}
-                className="flex items-center gap-2 px-3.5 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="w-10 h-10 rounded-full overflow-hidden border-2 border-indigo-200 hover:border-indigo-600 bg-indigo-50 text-indigo-700 flex items-center justify-center transition-colors shrink-0 cursor-pointer shadow-xs"
+                aria-label={`Open ${user.role === 'admin' ? 'Admin' : user.role === 'seller' ? 'Seller' : 'Account'} dashboard for ${user.name}`}
+                title={`${user.name} (${user.role === 'admin' ? 'Admin' : user.role === 'seller' ? 'Seller' : 'Buyer'})`}
               >
-                <LayoutDashboard className="w-4 h-4 hidden sm:block" />
-                <span>
-                  {user.role === 'admin'
-                    ? 'Admin'
-                    : user.role === 'seller'
-                      ? 'Seller'
-                      : 'Account'}
-                </span>
+                {user.avatarUrl ? (
+                  <img
+                    src={user.avatarUrl}
+                    alt={user.name}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <span className="text-xs font-extrabold">{getInitials(user.name)}</span>
+                )}
               </button>
               <button
                 type="button"
@@ -152,17 +174,35 @@ export function Navbar({
       </div>
 
       {/* Mobile Slide-Out Drawer */}
-      {drawerOpen && (
+      {drawerRendered && (
         <div className="fixed inset-0 z-50 md:hidden">
           <div
-            className="absolute inset-0 bg-slate-900/50 backdrop-blur-[2px]"
+            className={`absolute inset-0 bg-slate-900/50 backdrop-blur-[2px] ${
+              drawerOpen ? 'luxora-backdrop-in' : 'luxora-backdrop-out'
+            }`}
             onClick={() => setDrawerOpen(false)}
             aria-hidden="true"
           />
-          <aside className="relative w-[290px] max-w-[85vw] h-full bg-white flex flex-col shadow-2xl">
+          <aside
+            className={`relative w-[290px] max-w-[85vw] h-full bg-white flex flex-col shadow-2xl ${
+              drawerOpen ? 'luxora-drawer-left-in' : 'luxora-drawer-left-out'
+            }`}
+          >
             <div className="bg-indigo-600 text-white px-5 py-7 flex items-center justify-between">
               <div className="flex items-center gap-3 min-w-0">
-                <UserCircle2 className="w-9 h-9 shrink-0 opacity-90" />
+                {user?.avatarUrl ? (
+                  <img
+                    src={user.avatarUrl}
+                    alt={user.name}
+                    className="w-10 h-10 rounded-full object-cover border-2 border-white/60 shrink-0"
+                  />
+                ) : user ? (
+                  <div className="w-10 h-10 rounded-full bg-white/20 text-white flex items-center justify-center text-xs font-extrabold shrink-0">
+                    {getInitials(user.name)}
+                  </div>
+                ) : (
+                  <UserCircle2 className="w-9 h-9 shrink-0 opacity-90" />
+                )}
                 <div className="min-w-0">
                   <p className="text-xs text-indigo-100">Welcome to Luxora</p>
                   <p className="text-sm font-bold truncate">

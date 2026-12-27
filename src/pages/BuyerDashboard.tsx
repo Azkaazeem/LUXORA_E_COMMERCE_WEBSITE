@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Bell, Heart, LogOut, Package, ShoppingBag, Store, User } from 'lucide-react';
+import { Bell, Heart, LogOut, Menu, Package, ShoppingBag, Store, User } from 'lucide-react';
 import type { AppPage, NotificationItem, Order, Product, SafeUser } from '../types';
 import { apiRequest } from '../utils/api';
 import { formatRs, PROVINCES } from '../utils/commerce';
 import { ProductCard } from '../components/ProductCard';
+import { AvatarEditor } from '../components/AvatarEditor';
+import { ConfirmActionModal } from '../components/ConfirmActionModal';
+import { MobileDashboardDrawer } from '../components/MobileDashboardDrawer';
 
 interface BuyerDashboardProps {
   user: SafeUser;
@@ -30,12 +33,16 @@ export function BuyerDashboard({
   const [orders, setOrders] = useState<Order[]>([]);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [pendingCancelOrder, setPendingCancelOrder] = useState<Order | null>(null);
+  const [cancellingOrder, setCancellingOrder] = useState(false);
 
   const [name, setName] = useState(user.name);
   const [phone, setPhone] = useState(user.phone);
   const [province, setProvince] = useState(user.province || 'Sindh');
   const [city, setCity] = useState(user.city || '');
   const [address, setAddress] = useState(user.address || '');
+  const [avatarUrl, setAvatarUrl] = useState(user.avatarUrl || '');
   const [savingProfile, setSavingProfile] = useState(false);
 
   const wishlistProducts = allProducts.filter((p) => user.wishlist.includes(p.id));
@@ -66,7 +73,7 @@ export function BuyerDashboard({
     try {
       const res = await apiRequest<{ user: SafeUser }>('/api/auth/profile', {
         method: 'PATCH',
-        body: { name, phone, province, city, address },
+        body: { name, phone, province, city, address, avatarUrl },
       });
       onUserUpdated(res.user);
       onToast('Profile updated', 'success');
@@ -77,6 +84,23 @@ export function BuyerDashboard({
     }
   }
 
+  async function confirmCancelOrder() {
+    if (!pendingCancelOrder) return;
+    setCancellingOrder(true);
+    try {
+      const res = await apiRequest<{ order: Order }>(`/api/orders/${pendingCancelOrder.id}/cancel`, {
+        method: 'POST',
+      });
+      setOrders((prev) => prev.map((o) => (o.id === res.order.id ? res.order : o)));
+      onToast('Order cancelled', 'info', `Order ${res.order.orderNumber} has been cancelled.`);
+    } catch (err) {
+      onToast('Could not cancel order', 'error', err instanceof Error ? err.message : undefined);
+    } finally {
+      setCancellingOrder(false);
+      setPendingCancelOrder(null);
+    }
+  }
+
   const navItems = [
     { id: 'orders' as const, label: 'My Orders', icon: Package },
     { id: 'wishlist' as const, label: `Wishlist (${wishlistProducts.length})`, icon: Heart },
@@ -84,48 +108,94 @@ export function BuyerDashboard({
     { id: 'profile' as const, label: 'Profile Settings', icon: User },
   ];
 
+  const renderNavLinks = (closeOnPick = false) => (
+    <nav className="flex flex-col gap-1 flex-1">
+      {navItems.map((item) => {
+        const Icon = item.icon;
+        return (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => {
+              setTab(item.id);
+              if (closeOnPick) setSidebarOpen(false);
+            }}
+            className={`flex items-center gap-2.5 px-4 py-3 rounded-xl text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+              tab === item.id
+                ? 'bg-indigo-50 text-indigo-600'
+                : 'text-slate-600 hover:bg-slate-50'
+            }`}
+          >
+            <Icon className="w-4 h-4" />
+            <span>{item.label}</span>
+          </button>
+        );
+      })}
+      <button
+        type="button"
+        onClick={() => {
+          if (closeOnPick) setSidebarOpen(false);
+          onNavigate('products');
+        }}
+        className="flex items-center gap-2.5 px-4 py-3 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-50 whitespace-nowrap shrink-0 cursor-pointer"
+      >
+        <Store className="w-4 h-4" />
+        <span>Continue Shopping</span>
+      </button>
+    </nav>
+  );
+
   return (
     <div className="min-h-[calc(100vh-68px)] bg-[#f1f5f9] flex flex-col lg:flex-row">
-      {/* Sidebar */}
-      <aside className="w-full lg:w-[260px] bg-white border-b lg:border-b-0 lg:border-r border-slate-200 p-5 flex flex-col shrink-0">
+      {/* Mobile Sidebar Bar */}
+      <div className="lg:hidden bg-white border-b border-slate-200 px-4 py-3 flex items-center justify-between">
+        <div className="flex items-center gap-2 text-indigo-600 font-display font-extrabold text-base">
+          <ShoppingBag className="w-5 h-5" />
+          <span>Buyer Account</span>
+        </div>
+        <button
+          type="button"
+          onClick={() => setSidebarOpen(true)}
+          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold cursor-pointer"
+          aria-label="Open Buyer Account menu"
+        >
+          <Menu className="w-4 h-4" />
+          <span>Menu</span>
+        </button>
+      </div>
+
+      <MobileDashboardDrawer
+        open={sidebarOpen}
+        title="Buyer Account"
+        onClose={() => setSidebarOpen(false)}
+      >
+        {renderNavLinks(true)}
+        <button
+          type="button"
+          onClick={() => {
+            setSidebarOpen(false);
+            onLogout();
+          }}
+          className="mt-4 flex items-center justify-center gap-2 py-3 bg-red-50 hover:bg-red-100 text-red-600 font-bold text-sm rounded-xl cursor-pointer transition-colors"
+        >
+          <LogOut className="w-4 h-4" />
+          <span>Logout</span>
+        </button>
+      </MobileDashboardDrawer>
+
+      {/* Desktop Sidebar */}
+      <aside className="hidden lg:flex w-[260px] bg-white border-r border-slate-200 p-5 flex-col shrink-0">
         <div className="flex items-center gap-2.5 text-indigo-600 font-display font-extrabold text-xl px-2 mb-5">
           <ShoppingBag className="w-6 h-6" />
           <span>Buyer Account</span>
         </div>
 
-        <nav className="flex lg:flex-col gap-1 overflow-x-auto pb-2 lg:pb-0 flex-1">
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setTab(item.id)}
-                className={`flex items-center gap-2.5 px-4 py-3 rounded-xl text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-                  tab === item.id
-                    ? 'bg-indigo-50 text-indigo-600'
-                    : 'text-slate-600 hover:bg-slate-50'
-                }`}
-              >
-                <Icon className="w-4 h-4" />
-                <span>{item.label}</span>
-              </button>
-            );
-          })}
-          <button
-            type="button"
-            onClick={() => onNavigate('products')}
-            className="flex items-center gap-2.5 px-4 py-3 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-50 whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <Store className="w-4 h-4" />
-            <span>Continue Shopping</span>
-          </button>
-        </nav>
+        {renderNavLinks(false)}
 
         <button
           type="button"
           onClick={onLogout}
-          className="mt-4 hidden lg:flex items-center justify-center gap-2 py-3 bg-red-50 hover:bg-red-100 text-red-600 font-bold text-sm rounded-xl cursor-pointer transition-colors"
+          className="mt-4 flex items-center justify-center gap-2 py-3 bg-red-50 hover:bg-red-100 text-red-600 font-bold text-sm rounded-xl cursor-pointer transition-colors"
         >
           <LogOut className="w-4 h-4" />
           <span>Logout</span>
@@ -194,9 +264,20 @@ export function BuyerDashboard({
                       </div>
                     ))}
                   </div>
-                  <p className="text-xs text-slate-500 mt-3 pt-3 border-t border-slate-100">
-                    Delivering to: {order.address}, {order.city}, {order.province} ({order.paymentMethod})
-                  </p>
+                  <div className="flex flex-wrap items-center justify-between gap-3 mt-3 pt-3 border-t border-slate-100">
+                    <p className="text-xs text-slate-500">
+                      Delivering to: {order.address}, {order.city}, {order.province} ({order.paymentMethod})
+                    </p>
+                    {['Pending', 'Confirmed', 'Processing'].includes(order.status) && (
+                      <button
+                        type="button"
+                        onClick={() => setPendingCancelOrder(order)}
+                        className="px-3.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-xs font-semibold cursor-pointer transition-colors"
+                      >
+                        Cancel Order
+                      </button>
+                    )}
+                  </div>
                 </article>
               ))
             )}
@@ -256,6 +337,12 @@ export function BuyerDashboard({
             className="bg-white rounded-2xl border border-slate-200 p-6 max-w-xl space-y-4"
           >
             <h2 className="text-lg font-bold text-slate-900">Profile & Shipping Details</h2>
+            <AvatarEditor
+              name={name}
+              value={avatarUrl}
+              onChange={setAvatarUrl}
+              onToast={onToast}
+            />
             <div>
               <label className="block text-xs font-semibold text-slate-600 mb-1">Full Name</label>
               <input
@@ -320,6 +407,18 @@ export function BuyerDashboard({
           </form>
         )}
       </main>
+
+      <ConfirmActionModal
+        open={Boolean(pendingCancelOrder)}
+        tone="danger"
+        title="Cancel this order?"
+        description={`Are you sure you want to cancel order ${pendingCancelOrder?.orderNumber || ''}? Choose Keep Order to save it.`}
+        cancelLabel="Keep Order"
+        confirmLabel="Yes, Cancel Order"
+        loading={cancellingOrder}
+        onCancel={() => setPendingCancelOrder(null)}
+        onConfirm={() => void confirmCancelOrder()}
+      />
     </div>
   );
 }

@@ -918,6 +918,12 @@ class LuxoraDatabase {
     await this.updateProduct(productId, { stock: nextStock });
   }
 
+  async incrementStock(productId: string, quantity: number): Promise<void> {
+    const product = await this.getProductById(productId);
+    if (!product) return;
+    await this.updateProduct(productId, { stock: product.stock + quantity });
+  }
+
   // ==================== ORDERS ====================
 
   async createOrder(input: Omit<OrderDTO, 'id' | 'createdAt'>): Promise<OrderDTO> {

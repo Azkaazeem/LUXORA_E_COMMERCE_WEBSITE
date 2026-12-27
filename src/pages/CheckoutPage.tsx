@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CheckCircle2, Truck } from 'lucide-react';
+import { CheckCircle2, Truck, XCircle } from 'lucide-react';
 import type { AppPage, CartItem, Order, Product, SafeUser } from '../types';
 import { apiRequest } from '../utils/api';
 import { calculateCartTotals, DELIVERY_FEE, formatRs, PROVINCES } from '../utils/commerce';
@@ -30,6 +30,8 @@ export function CheckoutPage({
   const [address, setAddress] = useState(user?.address || '');
   const [submitting, setSubmitting] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [cancellingOrder, setCancellingOrder] = useState(false);
+  const [cancelModalOpen, setCancelModalOpen] = useState(false);
   const [confirmedOrder, setConfirmedOrder] = useState<Order | null>(null);
 
   const checkoutItems = buyNowItem
@@ -76,24 +78,55 @@ export function CheckoutPage({
     );
   }
 
+  async function handleCancelConfirmedOrder() {
+    if (!confirmedOrder) return;
+    setCancellingOrder(true);
+    try {
+      const res = await apiRequest<{ order: Order }>(`/api/orders/${confirmedOrder.id}/cancel`, {
+        method: 'POST',
+      });
+      setConfirmedOrder(res.order);
+      setCancelModalOpen(false);
+      onToast('Order cancelled', 'info', `Order ${res.order.orderNumber} has been cancelled.`);
+    } catch (err) {
+      setCancelModalOpen(false);
+      onToast('Could not cancel order', 'error', err instanceof Error ? err.message : undefined);
+    } finally {
+      setCancellingOrder(false);
+    }
+  }
+
   if (confirmedOrder) {
+    const isCancelled = confirmedOrder.status === 'Cancelled';
     return (
       <main className="max-w-2xl mx-auto px-5 py-14">
         <div className="bg-white rounded-3xl border border-slate-100 shadow-lg p-8 text-center">
-          <div className="w-16 h-16 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto mb-4">
-            <CheckCircle2 className="w-9 h-9" />
+          <div
+            className={`w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4 ${
+              isCancelled ? 'bg-red-50 text-red-600' : 'bg-emerald-50 text-emerald-600'
+            }`}
+          >
+            {isCancelled ? <XCircle className="w-9 h-9" /> : <CheckCircle2 className="w-9 h-9" />}
           </div>
           <h1 className="font-display font-extrabold text-3xl text-slate-900 mb-2">
-            Order Confirmed
+            {isCancelled ? 'Order Cancelled' : 'Order Confirmed'}
           </h1>
           <p className="text-sm text-slate-500 mb-6">
             Order <strong className="font-mono text-indigo-600">{confirmedOrder.orderNumber}</strong>{' '}
-            has been placed and is now being prepared for shipment.
+            {isCancelled
+              ? 'has been cancelled and product stock has been restored.'
+              : 'has been placed and is now being prepared for shipment.'}
           </p>
           <div className="bg-slate-50 rounded-2xl border border-slate-100 p-5 text-left mb-6 space-y-2 text-sm">
             <div className="flex justify-between">
               <span className="text-slate-500">Customer</span>
               <span className="font-semibold text-slate-900">{confirmedOrder.customerName}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-slate-500">Status</span>
+              <span className={`font-semibold ${isCancelled ? 'text-red-600' : 'text-emerald-700'}`}>
+                {confirmedOrder.status}
+              </span>
             </div>
             <div className="flex justify-between">
               <span className="text-slate-500">Delivery Address</span>
@@ -135,8 +168,29 @@ export function CheckoutPage({
             >
               Continue Shopping
             </button>
+            {!isCancelled && (
+              <button
+                type="button"
+                onClick={() => setCancelModalOpen(true)}
+                className="px-6 py-3 bg-red-50 hover:bg-red-100 text-red-600 text-sm font-semibold rounded-xl cursor-pointer"
+              >
+                Cancel Order
+              </button>
+            )}
           </div>
         </div>
+
+        <ConfirmActionModal
+          open={cancelModalOpen}
+          tone="danger"
+          title="Cancel this order?"
+          description={`Are you sure you want to cancel order ${confirmedOrder.orderNumber}? Choose Keep Order to save it.`}
+          cancelLabel="Keep Order"
+          confirmLabel="Yes, Cancel Order"
+          loading={cancellingOrder}
+          onCancel={() => setCancelModalOpen(false)}
+          onConfirm={() => void handleCancelConfirmedOrder()}
+        />
       </main>
     );
   }

@@ -1186,6 +1186,55 @@ app.patch('/api/orders/:id/status', requireAuth, requireRole('admin', 'seller'),
   res.json({ order: updated });
 });
 
+app.post('/api/orders/:id/cancel', requireAuth, async (req: AuthedRequest, res) => {
+  const existing = await db.getOrderById(req.params.id);
+  if (!existing) {
+    res.status(404).json({ error: 'Order not found.' });
+    return;
+  }
+  if (existing.userId !== req.user!.id) {
+    res.status(403).json({ error: 'You can only cancel your own orders.' });
+    return;
+  }
+  if (existing.status === 'Cancelled') {
+    res.status(400).json({ error: 'This order has already been cancelled.' });
+    return;
+  }
+  if (existing.status === 'Shipped' || existing.status === 'Delivered') {
+    res.status(400).json({ error: `Cannot cancel an order that is already ${existing.status.toLowerCase()}.` });
+    return;
+  }
+
+  const updated = await db.updateOrderStatus(existing.id, 'Cancelled');
+  for (const item of existing.items) {
+    await db.incrementStock(item.productId, item.quantity);
+  }
+
+  await db.createNotification({
+    recipientRole: 'admin',
+    type: 'order_update',
+    title: `Order ${existing.orderNumber} Cancelled`,
+    message: `${req.user!.name} cancelled order ${existing.orderNumber}.`,
+    relatedId: existing.id,
+  });
+
+  const sellerIds = Array.from(new Set(existing.items.map((i) => i.sellerId))).filter(
+    (sid) => sid && sid !== 'luxora_official'
+  );
+  for (const sellerId of sellerIds) {
+    await db.createNotification({
+      recipientRole: 'seller',
+      recipientUserId: sellerId,
+      type: 'order_update',
+      title: `Order ${existing.orderNumber} Cancelled`,
+      message: `Customer cancelled order ${existing.orderNumber}. Stock has been restored.`,
+      relatedId: existing.id,
+    });
+  }
+
+  res.json({ order: updated });
+});
+
 // ==================== USER NOTIFICATIONS ====================
 
 app.get('/api/notifications/my', requireAuth, async (req: AuthedRequest, res) => {

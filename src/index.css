@@ -82,10 +82,94 @@
   animation: luxoraSlideDown 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
+@keyframes luxoraBackdropIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes luxoraBackdropOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes luxoraDrawerLeftIn {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes luxoraDrawerLeftOut {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-100%);
+  }
+}
+
+@keyframes luxoraDrawerRightIn {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes luxoraDrawerRightOut {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+.luxora-backdrop-in {
+  animation: luxoraBackdropIn 0.24s ease-out forwards;
+}
+
+.luxora-backdrop-out {
+  animation: luxoraBackdropOut 0.22s ease-in forwards;
+}
+
+.luxora-drawer-left-in {
+  animation: luxoraDrawerLeftIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.luxora-drawer-left-out {
+  animation: luxoraDrawerLeftOut 0.22s cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+.luxora-drawer-right-in {
+  animation: luxoraDrawerRightIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.luxora-drawer-right-out {
+  animation: luxoraDrawerRightOut 0.22s cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-luxora-float,
   .luxora-auth-bg,
-  .animate-luxora-enter {
+  .animate-luxora-enter,
+  .luxora-backdrop-in,
+  .luxora-backdrop-out,
+  .luxora-drawer-left-in,
+  .luxora-drawer-left-out,
+  .luxora-drawer-right-in,
+  .luxora-drawer-right-out {
     animation: none !important;
   }
 }
