@@ -7,8 +7,8 @@ import {
   OrderModel,
   ProductModel,
   UserModel,
-} from './models';
-import { hashPassword } from './auth';
+} from './models.ts';
+import { hashPassword } from './auth.ts';
 import {
   SEED_PRODUCTS,
   SEED_SELLERS,
@@ -24,7 +24,7 @@ import {
   type SafeUser,
   type SellerStatus,
   type UserRole,
-} from './types';
+} from './types.ts';
 
 export type DbMode = 'mongodb' | 'local-fallback';
 
@@ -51,19 +51,25 @@ class LuxoraDatabase {
     const uri = process.env.MONGODB_URI?.trim();
     if (uri) {
       try {
-        await mongoose.connect(uri, { serverSelectionTimeoutMS: 6000 });
+        const hasDbName = /^mongodb(\+srv)?:\/\/[^/]+\/[^?]+/.test(uri);
+        await mongoose.connect(uri, {
+          serverSelectionTimeoutMS: 8000,
+          ...(hasDbName ? {} : { dbName: 'luxora' }),
+        });
         this.mode = 'mongodb';
         await this.ensureMongoSeeded();
-        console.log('Luxora DB: connected to MongoDB');
+        console.log(`Luxora DB: connected to MongoDB database "${mongoose.connection.name}"`);
         return;
       } catch (err) {
-        console.warn(
-          'Luxora DB: could not connect to MONGODB_URI, using local fallback store.',
-          err instanceof Error ? err.message : ''
+        console.error(
+          'Luxora DB: FAILED to connect to MONGODB_URI — falling back to temporary local memory store. Check MONGODB_URI secret and MongoDB Atlas Network Access (0.0.0.0/0). Error:',
+          err instanceof Error ? err.message : String(err)
         );
       }
     } else {
-      console.log('Luxora DB: MONGODB_URI not set, running with local fallback store.');
+      console.warn(
+        'Luxora DB: MONGODB_URI env variable is NOT set — running with temporary local memory store (data will not persist across restarts).'
+      );
     }
     this.mode = 'local-fallback';
     await this.ensureLocalSeeded();

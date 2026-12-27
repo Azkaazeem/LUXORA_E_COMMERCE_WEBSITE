@@ -2,7 +2,7 @@ import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import type { Request, Response } from 'express';
-import { DEFAULT_PRODUCT_IMAGE, DOUBLE_CONFIRM_PHRASE, type SafeUser, type UserRole } from './types';
+import { DEFAULT_PRODUCT_IMAGE, DOUBLE_CONFIRM_PHRASE, type SafeUser, type UserRole } from './types.ts';
 
 const EPHEMERAL_SECRET = crypto.randomBytes(32).toString('hex');
 

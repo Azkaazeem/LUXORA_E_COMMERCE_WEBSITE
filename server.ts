@@ -5,7 +5,7 @@ import multer from 'multer';
 import path from 'path';
 import fs from 'fs';
 import { z } from 'zod';
-import { db } from './server/db';
+import { db } from './server/db.ts';
 import {
   clearSessionCookie,
   comparePassword,
@@ -20,21 +20,21 @@ import {
   signToken,
   verifyToken,
   type AuthedRequest,
-} from './server/auth';
+} from './server/auth.ts';
 import {
   isCloudinaryConfigured,
   isSmtpConfigured,
   sendMailIfConfigured,
   uploadImageAsset,
   uploadVideoAsset,
-} from './server/storage';
+} from './server/storage.ts';
 import {
   DELIVERY_FEE,
   type OrderItemDTO,
   type OrderStatus,
   type SellerStatus,
   type UserRole,
-} from './server/types';
+} from './server/types.ts';
 
 const app = express();
 const PORT = Number(process.env.PORT || 3000);
@@ -1455,6 +1455,10 @@ app.get('/api/admin/audit-logs', requireAuth, requireRole('admin'), async (_req,
 
 async function bootstrap() {
   await db.init();
+
+  app.use('/api', (_req, res) => {
+    res.status(404).json({ error: 'API endpoint not found.' });
+  });
 
   if (process.env.NODE_ENV !== 'production') {
     const { createServer: createViteServer } = await import('vite');
