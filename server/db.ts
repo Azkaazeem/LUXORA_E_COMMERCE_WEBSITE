@@ -46,18 +46,36 @@ class LuxoraDatabase {
   private messages: ContactMessageDTO[] = [];
   private auditLogs: AuditLogDTO[] = [];
   private seededLocal = false;
+  private initPromise: Promise<void> | null = null;
+  private initialized = false;
 
   async init(): Promise<void> {
+    if (this.initialized && (this.mode === 'local-fallback' || mongoose.connection.readyState === 1)) {
+      return;
+    }
+    if (this.initPromise) {
+      return this.initPromise;
+    }
+    this.initPromise = this.doInit().finally(() => {
+      this.initPromise = null;
+    });
+    return this.initPromise;
+  }
+
+  private async doInit(): Promise<void> {
     const uri = process.env.MONGODB_URI?.trim();
     if (uri) {
       try {
-        const hasDbName = /^mongodb(\+srv)?:\/\/[^/]+\/[^?]+/.test(uri);
-        await mongoose.connect(uri, {
-          serverSelectionTimeoutMS: 8000,
-          ...(hasDbName ? {} : { dbName: 'luxora' }),
-        });
+        if (mongoose.connection.readyState !== 1) {
+          const hasDbName = /^mongodb(\+srv)?:\/\/[^/]+\/[^?]+/.test(uri);
+          await mongoose.connect(uri, {
+            serverSelectionTimeoutMS: 8000,
+            ...(hasDbName ? {} : { dbName: 'luxora' }),
+          });
+        }
         this.mode = 'mongodb';
         await this.ensureMongoSeeded();
+        this.initialized = true;
         console.log(`Luxora DB: connected to MongoDB database "${mongoose.connection.name}"`);
         return;
       } catch (err) {
@@ -73,6 +91,7 @@ class LuxoraDatabase {
     }
     this.mode = 'local-fallback';
     await this.ensureLocalSeeded();
+    this.initialized = true;
   }
 
   private async ensureLocalSeeded(): Promise<void> {
@@ -160,73 +179,114 @@ class LuxoraDatabase {
   }
 
   private async ensureMongoSeeded(): Promise<void> {
+    const sellerEmails = SEED_SELLERS.map((s) => s.email.toLowerCase());
+    const existingSellerDocs = (await UserModel.find(
+      { email: { $in: sellerEmails } },
+      { _id: 1, email: 1, storeName: 1 }
+    ).lean()) as Record<string, unknown>[];
+    const existingSellersByEmail = new Map<string, Record<string, unknown>>();
+    for (const d of existingSellerDocs) {
+      existingSellersByEmail.set(String(d.email || '').toLowerCase(), d);
+    }
+
     const sellerMap = new Map<string, { id: string; storeName: string }>();
+    const sellersToInsert = [];
 
     for (const s of SEED_SELLERS) {
       const normalizedEmail = s.email.toLowerCase();
-      let doc = (await UserModel.findOne({ email: normalizedEmail }).lean()) as Record<string, unknown> | null;
-      if (!doc) {
-        const passwordHash = await hashPassword(crypto.randomBytes(24).toString('hex'));
-        const created = await UserModel.create({
-          name: s.name,
-          email: normalizedEmail,
-          passwordHash,
-          phone: s.phone,
-          role: 'seller',
-          avatarUrl: '',
-          emailVerified: true,
-          emailVerificationCode: null,
-          emailVerificationExpires: null,
-          sellerStatus: 'approved',
-          storeName: s.storeName,
-          storeDescription: s.storeDescription,
-          address: s.address,
-          city: s.city,
-          province: s.province,
-          isSuspended: false,
-          wishlist: [],
-          cart: [],
+      const existingDoc = existingSellersByEmail.get(normalizedEmail);
+      if (existingDoc) {
+        sellerMap.set(normalizedEmail, {
+          id: String(existingDoc._id),
+          storeName: String(existingDoc.storeName || s.storeName),
         });
-        doc = created.toObject() as Record<string, unknown>;
+        continue;
       }
-      sellerMap.set(normalizedEmail, {
-        id: String(doc._id),
-        storeName: String(doc.storeName || s.storeName),
+      const passwordHash = await hashPassword(crypto.randomBytes(24).toString('hex'));
+      sellersToInsert.push({
+        name: s.name,
+        email: normalizedEmail,
+        passwordHash,
+        phone: s.phone,
+        role: 'seller',
+        avatarUrl: '',
+        emailVerified: true,
+        emailVerificationCode: null,
+        emailVerificationExpires: null,
+        sellerStatus: 'approved',
+        storeName: s.storeName,
+        storeDescription: s.storeDescription,
+        address: s.address,
+        city: s.city,
+        province: s.province,
+        isSuspended: false,
+        wishlist: [],
+        cart: [],
       });
     }
 
-    const existingDocs = (await ProductModel.find({}, { _id: 1, title: 1, imageUrl: 1, sellerId: 1 }).lean()) as Record<
-      string,
-      unknown
-    >[];
+    if (sellersToInsert.length > 0) {
+      const createdSellers = await UserModel.insertMany(sellersToInsert, { ordered: false });
+      for (const created of createdSellers) {
+        sellerMap.set(String(created.email).toLowerCase(), {
+          id: String(created._id),
+          storeName: String(created.storeName),
+        });
+      }
+    }
+
+    const existingDocs = (await ProductModel.find(
+      {},
+      { _id: 1, title: 1, category: 1, imageUrl: 1, images: 1, sellerId: 1, sellerName: 1 }
+    ).lean()) as Record<string, unknown>[];
     const existingByTitle = new Map<string, Record<string, unknown>>();
     for (const d of existingDocs) {
       existingByTitle.set(String(d.title || '').toLowerCase(), d);
     }
 
     const toInsert = [];
+    const updateOps = [];
     for (let idx = 0; idx < SEED_PRODUCTS.length; idx++) {
       const p = SEED_PRODUCTS[idx];
       const sellerInfo = sellerMap.get(p.sellerEmail.toLowerCase());
       const sellerId = sellerInfo?.id || 'luxora_official';
       const sellerName = sellerInfo?.storeName || p.sellerName;
       const existing = existingByTitle.get(p.title.toLowerCase());
+      const targetImages = p.images && p.images.length > 0 ? p.images.slice(0, 4) : [p.imageUrl];
       const targetCreatedAt = new Date(Date.now() - idx * 1_800_000);
 
       if (existing) {
-        await ProductModel.findByIdAndUpdate(existing._id, {
-          $set: {
-            category: p.category,
-            imageUrl: p.imageUrl,
-            imageName: p.imageName,
-            images: p.images && p.images.length > 0 ? p.images.slice(0, 4) : [p.imageUrl],
-            videoUrl: p.videoUrl || '',
-            videoName: p.videoName || '',
-            sellerId,
-            sellerName,
-            createdAt: targetCreatedAt,
-          },
-        });
+        const existingImages = Array.isArray(existing.images) ? existing.images.map(String) : [];
+        const imagesChanged =
+          existingImages.length !== targetImages.length ||
+          existingImages.some((url, i) => url !== targetImages[i]);
+        const needsUpdate =
+          existing.category !== p.category ||
+          existing.imageUrl !== p.imageUrl ||
+          existing.sellerId !== sellerId ||
+          existing.sellerName !== sellerName ||
+          imagesChanged;
+
+        if (needsUpdate) {
+          updateOps.push({
+            updateOne: {
+              filter: { _id: existing._id },
+              update: {
+                $set: {
+                  category: p.category,
+                  imageUrl: p.imageUrl,
+                  imageName: p.imageName,
+                  images: targetImages,
+                  videoUrl: p.videoUrl || '',
+                  videoName: p.videoName || '',
+                  sellerId,
+                  sellerName,
+                  createdAt: targetCreatedAt,
+                },
+              },
+            },
+          });
+        }
         continue;
       }
 
@@ -237,7 +297,7 @@ class LuxoraDatabase {
         category: p.category,
         imageUrl: p.imageUrl,
         imageName: p.imageName,
-        images: p.images && p.images.length > 0 ? p.images.slice(0, 4) : [p.imageUrl],
+        images: targetImages,
         videoUrl: p.videoUrl || '',
         videoName: p.videoName || '',
         colors: p.colors,
@@ -256,8 +316,11 @@ class LuxoraDatabase {
       });
     }
 
+    if (updateOps.length > 0) {
+      await ProductModel.bulkWrite(updateOps, { ordered: false });
+    }
     if (toInsert.length > 0) {
-      await ProductModel.insertMany(toInsert);
+      await ProductModel.insertMany(toInsert, { ordered: false });
     }
   }
 

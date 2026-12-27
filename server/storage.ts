@@ -73,6 +73,12 @@ export async function uploadImageAsset(
     };
   }
 
+  if (process.env.VERCEL) {
+    throw new Error(
+      'Image uploads on Vercel require Cloudinary. Please set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET in Vercel Environment Variables.'
+    );
+  }
+
   // Local fallback confined strictly inside public/uploads
   if (!fs.existsSync(UPLOADS_DIR)) {
     fs.mkdirSync(UPLOADS_DIR, { recursive: true });
@@ -143,6 +149,12 @@ export async function uploadVideoAsset(
       fileName: originalName || result.public_id,
       provider: 'cloudinary',
     };
+  }
+
+  if (process.env.VERCEL) {
+    throw new Error(
+      'Video uploads on Vercel require Cloudinary. Please set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET in Vercel Environment Variables.'
+    );
   }
 
   if (!fs.existsSync(UPLOADS_DIR)) {

@@ -53,12 +53,30 @@ const uploadVideo = multer({
   limits: { fileSize: 15 * 1024 * 1024 },
 });
 
-// Serve uploaded local fallback images safely
-const uploadsPath = path.resolve(process.cwd(), 'public', 'uploads');
-if (!fs.existsSync(uploadsPath)) {
-  fs.mkdirSync(uploadsPath, { recursive: true });
+const isVercel = Boolean(process.env.VERCEL);
+
+async function ensureDbReady(): Promise<void> {
+  await db.init();
 }
-app.use('/uploads', express.static(uploadsPath));
+
+// Serve uploaded local fallback images safely (skipped on Vercel read-only filesystem)
+const uploadsPath = path.resolve(process.cwd(), 'public', 'uploads');
+if (!isVercel) {
+  if (!fs.existsSync(uploadsPath)) {
+    fs.mkdirSync(uploadsPath, { recursive: true });
+  }
+  app.use('/uploads', express.static(uploadsPath));
+}
+
+app.use('/api', async (_req, res, next) => {
+  try {
+    await ensureDbReady();
+    next();
+  } catch (err) {
+    console.error('Database initialization error:', err);
+    res.status(500).json({ error: 'Database initialization failed. Please try again.' });
+  }
+});
 
 // ==================== AUTH MIDDLEWARE ====================
 
@@ -178,6 +196,7 @@ app.get('/api/health', async (_req, res) => {
   res.json({
     ok: true,
     dbMode: db.mode,
+    mongoConfigured: Boolean(process.env.MONGODB_URI?.trim()),
     hasAdmin,
     cloudinaryConfigured: isCloudinaryConfigured(),
     smtpConfigured: isSmtpConfigured(),
@@ -1451,14 +1470,14 @@ app.get('/api/admin/audit-logs', requireAuth, requireRole('admin'), async (_req,
   res.json({ logs });
 });
 
-// ==================== VITE / STATIC SERVING ====================
+// ==================== API 404 & VITE / STATIC SERVING ====================
+
+app.use('/api', (_req, res) => {
+  res.status(404).json({ error: 'API endpoint not found.' });
+});
 
 async function bootstrap() {
-  await db.init();
-
-  app.use('/api', (_req, res) => {
-    res.status(404).json({ error: 'API endpoint not found.' });
-  });
+  await ensureDbReady();
 
   if (process.env.NODE_ENV !== 'production') {
     const { createServer: createViteServer } = await import('vite');
@@ -1480,7 +1499,12 @@ async function bootstrap() {
   });
 }
 
-bootstrap().catch((err) => {
-  console.error('Failed to start Luxora server:', err);
-  process.exit(1);
-});
+if (!isVercel) {
+  bootstrap().catch((err) => {
+    console.error('Failed to start Luxora server:', err);
+    process.exit(1);
+  });
+}
+
+export { app, ensureDbReady };
+export default app;
